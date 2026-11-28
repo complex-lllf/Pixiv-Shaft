@@ -1,3 +1,21 @@
+// Wear OS 分支：给插件解析补上 google() / mavenCentral()。
+//
+// 根 build.gradle 的 `plugins { id 'com.google.devtools.ksp' version '…' }` 走的是
+// pluginManagement 的仓库，默认只有 Gradle Plugin Portal。而 KSP / AGP 这类插件的
+// marker artifact 主要发布在 Google Maven 与 Maven Central —— 只要 Portal 那一次请求
+// 抖动（实测有一次 CI：插件 marker 拉取失败，同时间 Actions 缓存服务也在 5xx），
+// 整个配置阶段就直接 `Plugin … was not found`，编译根本没开始。
+// 这里只是**增加解析来源**（顺序：Portal 优先，保持解析行为不变），不涉及任何版本升级。
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        google()
+        mavenCentral()
+        // 国内网络兜底，与根 build.gradle 里 allprojects 的末位镜像保持一致。
+        maven { url = 'https://maven.aliyun.com/repository/public/' }
+    }
+}
+
 plugins {
     // Daemon JVM toolchain（gradle/gradle-daemon-jvm.properties）声明了 daemon 必须跑在
     // JDK 17 上；机器上没有匹配 JDK 时靠这个解析器按里面的 toolchainUrl 自动下载到
