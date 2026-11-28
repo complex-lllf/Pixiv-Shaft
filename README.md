@@ -34,7 +34,7 @@
 ```bash
 adb connect <手表IP>:<端口>
 adb install -r Pixiv-Shaft-WearOS-release.apk
-'''
+```
 包名隔离：Release 版包名为 ceui.pixiv.pshaft，Debug 版为 ceui.pixiv.cshaft，两者可共存。
 
 平滑覆盖升级：本分支所有构建均使用同一把固定签名证书（wearos_fixed.jks），后续更新直接执行 adb install -r 覆盖即可，登录态与本地缓存均会保留。构建日志中的证书指纹如下（若遇指纹变更则需先卸载旧版）：
@@ -49,9 +49,9 @@ SHA-256: e5b3550505843afe400b5352bda7b5c6d200278d418734c0e5909ce87a91add6
 
 ADB 直接推送：连上 ADB 后执行一行命令即可将 Token 写入手表剪贴板：
 
-Bash'''
+Bash```
 adb shell cmd clipboard set text "你的_Refresh_Token"
-'''
+```
 圆屏交互与省电优化
 1. 沿表盘弧线排布的交互按钮
 通过极坐标动态计算按钮轨道（orbit = R - 按钮半径 - 6dp），将操作键贴合表盘内圆弧排列，把中央视野完全留给插画，同时避开圆屏四角触摸盲区：
@@ -79,8 +79,9 @@ adb shell cmd clipboard set text "你的_Refresh_Token"
 在 Actions 页面手动点击 Run workflow 时，可自由选择构建 release、debug 或 both。
 
 本地构建
-Bash
+Bash```
 ./gradlew assembleGithubRelease   # 输出路径: app/build/outputs/apk/github/release/app-github-release.apk
+```
 (本地未配置证书时将自动使用 Android 默认调试签名；若需与云端保持一致的覆盖安装签名，将密钥放入 app/wearos_fixed.jks 并配置 KEY_STORE_PASSWORD、KEY_ALIAS、KEY_PASSWORD 环境变量即可。)
 
 已知限制
