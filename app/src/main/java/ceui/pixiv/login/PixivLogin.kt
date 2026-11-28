@@ -76,8 +76,6 @@ object PixivLogin {
         // OAuth 登录/刷新是 app-api 同一套超时（收敛到 AppApiTimeouts）；
         // 开启 PxveAPI 代理时改写后的 oauth 请求也走本 client，同样生效。
         val builder = OkHttpClient.Builder()
-            // OAuth 换 token 同样要走本地代理，否则登录/刷新会绕过它。
-            .also { ceui.pixiv.wearos.WatchLocalProxy.applyTo(it) }
             .connectTimeout(AppApiTimeouts.CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .readTimeout(AppApiTimeouts.READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .writeTimeout(AppApiTimeouts.WRITE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
