@@ -182,7 +182,7 @@ internal suspend fun loadFeed(
         feed.loading = true
         feed.error = null
     } else {
-        if (feed.loadingMore || feed.finished) {
+        if (feed.loadingMore || feed.finished || !feed.loadedOnce) {
             return
         }
         feed.loadingMore = true
