@@ -94,8 +94,8 @@ class WatchMainActivity : AppCompatActivity() {
             startActivity(Intent(this, SearchActivity::class.java))
         }
         ring.addItem(R.drawable.ic_more_vert_black_24dp, "设置") { openRoute(TemplateRoute.SETTINGS) }
-        ring.addItem(R.drawable.ic_share_black_24dp, "关于") { openRoute(TemplateRoute.ABOUT) }
-        ring.addItem(R.drawable.ic_like_heart_fill, "刷新") { load(currentSource) }
+        ring.addItem(R.drawable.ic_like_heart_fill, "收藏") { openRoute(TemplateRoute.ILLUST_BOOKMARKS) }
+        ring.addItem(R.drawable.ic_setcat_photo, "刷新") { load(currentSource) }
         ring.setSelectedIndex(0)
     }
 

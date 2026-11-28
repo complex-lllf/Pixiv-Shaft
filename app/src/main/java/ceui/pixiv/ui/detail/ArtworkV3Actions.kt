@@ -50,6 +50,8 @@ import ceui.pixiv.witstudio.widget.WitLiquidGlassMenu
 import ceui.pixiv.witstudio.widget.WitLiquidGlassView
 import kotlinx.coroutines.launch
 import timber.log.Timber
+/** 详情页圆弧按钮层的 view tag，避免重复安装。 */
+private const val WATCH_ARC_TAG = "wearos_arc_actions"
 
 /**
  * 详情页的作品操作入口:悬浮胶囊上的下载 / 收藏(单击与长按)、下载完成后刷新胶囊、右上角更多菜单。
@@ -106,27 +108,33 @@ internal class ArtworkV3Actions(
     }
 
     /**
-     * Wear OS：详情页的操作按钮贴着表盘下半圆弧内壁排布。
+     * Wear OS：详情页外圈改为**完整的 4 等分圆环扇区**（每块 90°）。
      *
-     * <p>原来的悬浮胶囊是横向长条，贴着 3 点钟边缘 —— 圆屏上它有一半在物理屏幕之外，
-     * 实机里就是「看得见、点不到」的那颗白心。改成极坐标摆放：按钮外缘贴内壁、不切角，
-     * 且不再遮挡画面中心。
+     * <p>圆心角对齐屏幕正方向，四块分别落在 12:00 / 03:00 / 06:00 / 09:00，
+     * 中央 `R - 34dp` 的圆区整块留给插画（内圆触摸完全透传，双指缩放照常）。
      *
      * <ul>
-     *   <li>118°（约 7 点钟）：红心收藏 —— 复用被隐藏的 FAB 的点击逻辑，收藏态仍是同一份状态源</li>
-     *   <li>90°（6 点钟正中）：更多菜单 —— 分享 / 设壁纸 / 过滤等次级动作都在这里</li>
-     *   <li>62°（约 5 点钟）：返回 —— 手表上最常用的动作放在右手拇指够得到的一侧</li>
+     *   <li>12:00：作品详情 —— 弹出 Material 3 圆角信息卡（标题 / 画师 / 标签）</li>
+     *   <li>03:00：关注 / 取消关注画师 —— 走既有的 PixivOperate 关注逻辑</li>
+     *   <li>06:00：红心收藏 —— 复用被隐藏的 FAB 点击逻辑，收藏态仍是同一份状态源</li>
+     *   <li>09:00：返回上一页</li>
      * </ul>
      *
-     * <p>挂在 Fragment 自己的 View 上（而不是 Activity 的 content）：
-     * 页面销毁时按钮层跟着走，不会在 TemplateActivity 里留一层浮层。
+     * <p>同时把旧版贴角控件收掉：顶栏与右上角（1 点钟方向）那一排分享/折叠胶囊。
+     * 挂在 Fragment 自己的 View 上，页面销毁时整层跟着走。
      */
     private fun installWatchArcActions() {
         try {
             val root = fragment.requireView() as? android.view.ViewGroup ?: return
-            if (root.findViewWithTag<android.view.View>("wearos_arc_actions") != null) return
+            // 旧版贴角控件：顶栏 + 右上角分享/折叠胶囊（1 点钟方向，实机被圆弧切一半）
+            root.findViewById<android.view.View>(R.id.top_end_pill_row)?.visibility =
+                android.view.View.GONE
+            root.findViewById<android.view.View>(R.id.toolbar)?.visibility =
+                android.view.View.GONE
+            if (root.findViewWithTag<android.view.View>(WATCH_ARC_TAG) != null) return
+
             val arc = ceui.pixiv.wearos.AnnularSectorRingView(fragment.requireContext())
-            arc.tag = "wearos_arc_actions"
+            arc.tag = WATCH_ARC_TAG
             root.addView(
                 arc,
                 android.view.ViewGroup.LayoutParams(
@@ -134,18 +142,84 @@ internal class ArtworkV3Actions(
                     android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                 ),
             )
-            arc.addCircleButton(R.drawable.ic_like_heart_fill, 118f, "收藏") {
+            // 4 等分：第 0 项自动居中于 12 点，顺时针依次 03:00 / 06:00 / 09:00
+            arc.addItem(R.drawable.ic_collections_black_24dp, "详情") { showWatchInfoDialog() }
+            arc.addItem(R.drawable.ic_setcat_person, "关注") { toggleFollowArtist() }
+            arc.addItem(R.drawable.ic_like_heart_fill, "收藏") {
                 fabBar.binding.fabBookmark.performClick()
             }
-            arc.addCircleButton(R.drawable.ic_share_black_24dp, 90f, "更多") {
-                showMoreMenu()
-            }
-            arc.addCircleButton(R.drawable.ic_more_vert_black_24dp, 62f, "返回") {
+            arc.addItem(R.drawable.ic_more_vert_black_24dp, "返回") {
                 fragment.requireActivity().onBackPressedDispatcher.onBackPressed()
             }
+            arc.setSelectedIndex(2)
         } catch (t: Throwable) {
             t.printStackTrace()
         }
+    }
+
+    /** 03:00 扇区：关注 / 取关当前作品作者。 */
+    private fun toggleFollowArtist() {
+        val illust = currentIllust() ?: return
+        val user = illust.user ?: return
+        if (user.is_followed == true) {
+            PixivOperate.postUnFollowUser(user.id)
+        } else {
+            PixivOperate.postFollowUser(user.id, Params.TYPE_PUBLIC)
+        }
+    }
+
+    /**
+     * 12:00 扇区：Material 3 圆角信息卡。
+     *
+     * <p>宽度取屏宽 74%（圆屏内圆的安全弦长），20dp 圆角、#1E1F22 面片、纯黑外圈，
+     * 内容只有三行：标题 / 画师 / 前 8 个标签。
+     */
+    private fun showWatchInfoDialog() {
+        val illust = currentIllust() ?: return
+        val ctx = fragment.requireContext()
+        val density = ctx.resources.displayMetrics.density
+        val pad = (16 * density).toInt()
+        val column = android.widget.LinearLayout(ctx).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(pad, pad, pad, pad)
+        }
+        column.addView(android.widget.TextView(ctx).apply {
+            text = illust.title.orEmpty()
+            setTextColor(0xFFE3E3E3.toInt())
+            textSize = 13f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        })
+        column.addView(android.widget.TextView(ctx).apply {
+            text = illust.user?.name.orEmpty()
+            setTextColor(0xFFC4C7C5.toInt())
+            textSize = 11f
+            setPadding(0, (6 * density).toInt(), 0, 0)
+        })
+        val tagText = illust.tags
+            ?.mapNotNull { it?.name }
+            ?.take(8)
+            ?.joinToString("  ") { "#$it" }
+            .orEmpty()
+        column.addView(android.widget.TextView(ctx).apply {
+            text = tagText
+            setTextColor(0xFFD0BCFF.toInt())
+            textSize = 10f
+            setPadding(0, (6 * density).toInt(), 0, 0)
+        })
+
+        val dialog = android.app.Dialog(ctx)
+        dialog.setContentView(column)
+        dialog.window?.let { w ->
+            w.setBackgroundDrawable(android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = 20 * density
+                setColor(0xFF1E1F22.toInt())
+            })
+            w.setLayout(
+                (ctx.resources.displayMetrics.widthPixels * 0.74f).toInt(),
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+        }
+        dialog.show()
     }
 
     private fun bindDownload() {

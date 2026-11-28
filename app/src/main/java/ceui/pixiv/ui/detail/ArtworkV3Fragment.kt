@@ -317,7 +317,9 @@ class ArtworkV3Fragment : IllustFeedFragment(R.layout.fragment_artwork_v3) {
             statsRenderer(),
             tagsRenderer(),
             artistRenderer(),
-            detailPanelRenderer(),
+            // Wear OS：底部详情面板默认折叠 —— 进入详情页内圆整块留给插画，
+            // 想看画师/标签/数据就点 12:00 扇区的 Material 3 信息卡。
+            // detailPanelRenderer(),
             // Wear OS：详情页评论区整块移除（评论加载/发送已裁剪）。
             // commentsRenderer(),
             authorWorksRenderer(),

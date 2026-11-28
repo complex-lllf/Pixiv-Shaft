@@ -105,9 +105,21 @@ class AnnularSectorRingView @JvmOverloads constructor(
 
     fun getSelectedIndex(): Int = selectedIndex
 
+    /**
+     * 第 0 个扇区的起始角。默认 `-90 - sweep/2`：无论 8 等分还是 4 等分，
+     * 第 0 项都严格居中在 12 点钟正上方（-90° 即屏幕坐标系的正上方）。
+     */
+    var itemBaseAngle: Float? = null
+
+    private fun baseAngle(): Float {
+        itemBaseAngle?.let { return it }
+        if (items.isEmpty()) return -90f
+        return -90f - (360f / items.size) / 2f
+    }
+
     private fun sectorOf(index: Int): Pair<Float, Float> {
         val sweep = 360f / items.size
-        return (BASE_ANGLE + index * sweep) to sweep
+        return (baseAngle() + index * sweep) to sweep
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -208,7 +220,7 @@ class AnnularSectorRingView @JvmOverloads constructor(
     private fun indexAt(angle: Float): Int {
         if (items.isEmpty()) return -1
         val sweep = 360f / items.size
-        var a = angle - BASE_ANGLE
+        var a = angle - baseAngle()
         while (a < 0f) a += 360f
         val index = (a / sweep).toInt()
         return if (index in items.indices) index else -1
@@ -222,7 +234,8 @@ class AnnularSectorRingView @JvmOverloads constructor(
         /** 扇区之间留出的单侧缝隙角度（视觉上共 3°）。 */
         const val GAP_DEG = 1.5f
         /** 起始角：让 12 点钟方向正好落在一个扇区的正中。 */
-        const val BASE_ANGLE = -112.5f
+        /** 旧默认值保留为参考；实际用 [AnnularSectorRingView.itemBaseAngle] 计算。 */
+        const val LEGACY_BASE_ANGLE = -112.5f
 
         private const val NORMAL_FILL = 0xFF1B1C20.toInt()
         private const val ACTIVE_FILL = 0xFF381E72.toInt()
