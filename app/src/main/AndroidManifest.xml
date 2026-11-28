@@ -116,16 +116,24 @@
             android:exported="true"
             android:label="@string/muzei_settings_title"
             android:theme="@style/SplashTheme"/>
+        <!-- Wear OS 主界面：Material 3 纯黑圆屏 + 8 等分圆环扇区（ceui.pixiv.wearos.WatchMainActivity）。
+             旧 MainActivity 保留在包里作为深链 / 内部跳转的容器，但不再吃 LAUNCHER。 -->
         <activity
-            android:name=".activities.MainActivity"
+            android:name="ceui.pixiv.wearos.WatchMainActivity"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
-            android:enableOnBackInvokedCallback="true"
             android:exported="true"
             android:theme="@style/SplashTheme">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+        </activity>
+        <activity
+            android:name=".activities.MainActivity"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+            android:enableOnBackInvokedCallback="true"
+            android:exported="true"
+            android:theme="@style/SplashTheme">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
