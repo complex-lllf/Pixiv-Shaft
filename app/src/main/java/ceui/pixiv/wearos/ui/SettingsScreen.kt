@@ -1,6 +1,8 @@
 package ceui.pixiv.wearos.ui
 
 import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -16,12 +18,14 @@ import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.AppScaffold
+import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.CompactButton
 import androidx.wear.compose.material3.EdgeButton
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import ceui.pixiv.session.SessionManager
+import ceui.pixiv.wearos.WatchMihomo
 import ceui.pixiv.wearos.WatchPrefs
 import com.bumptech.glide.Glide
 import java.io.File
@@ -46,6 +50,27 @@ fun SettingsScreen(
 
     var cacheMb by remember { mutableStateOf<Float?>(null) }
     var clearing by remember { mutableStateOf(false) }
+    var proxyEnabled by remember { mutableStateOf(WatchPrefs.localProxyEnabled) }
+    var mihomoRunning by remember { mutableStateOf(WatchMihomo.isRunning()) }
+    var hasConfig by remember { mutableStateOf(WatchMihomo.hasConfig(context)) }
+
+    // 只走系统文件选择器，不给粘贴框：手表上贴一大段 YAML 不现实。
+    val yamlPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                WatchMihomo.importConfig(context, uri)
+                    .onSuccess { port ->
+                        hasConfig = true
+                        WatchToastBus.show("YAML 已导入，端口 $port")
+                    }
+                    .onFailure { error ->
+                        WatchToastBus.show("导入失败：" + (error.message ?: "未知错误"))
+                    }
+            }
+        }
+    }
 
     suspend fun refreshCacheSize() {
         cacheMb = withContext(Dispatchers.IO) { dirSizeMb(context.cacheDir) }
@@ -87,6 +112,62 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth(),
                         label = {
                             Text("隐藏 R-18：" + if (WatchUiFlags.hideR18) "开" else "关")
+                        },
+                    )
+                }
+                item {
+                    CompactButton(
+                        onClick = {
+                            yamlPicker.launch(arrayOf("*/*"))
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = {
+                            Text(if (hasConfig) "重新选择 YAML" else "选择 YAML 配置")
+                        },
+                    )
+                }
+                item {
+                    CompactButton(
+                        onClick = {
+                            if (mihomoRunning) {
+                                WatchMihomo.stop()
+                                mihomoRunning = false
+                                proxyEnabled = false
+                                WatchPrefs.localProxyEnabled = false
+                                WatchToastBus.show("内核已停止")
+                            } else {
+                                scope.launch {
+                                    WatchMihomo.start(context)
+                                        .onSuccess { port ->
+                                            mihomoRunning = true
+                                            proxyEnabled = true
+                                            WatchPrefs.localProxyAddress = "127.0.0.1:$port"
+                                            WatchPrefs.localProxyEnabled = true
+                                            WatchToastBus.show("内核已启动：$port，重启中…")
+                                            ceui.lisa.utils.Common.restart()
+                                        }
+                                        .onFailure { error ->
+                                            WatchToastBus.show(
+                                                "启动失败：" + (error.message ?: "未知错误"),
+                                            )
+                                        }
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = if (mihomoRunning) {
+                            ButtonDefaults.buttonColors()
+                        } else {
+                            ButtonDefaults.filledTonalButtonColors()
+                        },
+                        label = {
+                            Text(
+                                "内置代理：" + when {
+                                    mihomoRunning -> "运行中"
+                                    hasConfig -> "已配置，未启动"
+                                    else -> "未配置"
+                                },
+                            )
                         },
                     )
                 }

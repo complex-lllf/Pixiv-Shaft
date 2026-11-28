@@ -28,3 +28,6 @@ app/wearos_fixed.jks
 
 # 本地下载的 CI 产物
 build-out/
+
+# mihomo 内核二进制（CI 构建时现拉）
+app/src/main/jniLibs/

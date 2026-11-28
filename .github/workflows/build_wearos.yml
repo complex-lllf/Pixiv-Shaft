@@ -13,6 +13,8 @@ on:
   push:
     branches:
       - wearos-mod
+      # 内置 mihomo 内核的实验分支：同一条流水线，额外把内核塞进 jniLibs。
+      - wearos-mod-mihomo
     # 纯文档 / 截图改动不触发构建：改个 README 就把正在跑的 release 编译
     # 顶掉（concurrency.cancel-in-progress）是最冤的「构建被取消」。
     paths-ignore:
@@ -93,6 +95,25 @@ jobs:
           ./gradlew --version
 
       # 只用 github 渠道：google 渠道是 Play 的 lite 包，与本分支的裁剪目标无关。
+      # 只有 mihomo 分支需要内核：从 MetaCubeX/mihomo 拉 android 构建，解压成 jniLibs 里的 libmihomo.so。
+      # 二进制不进仓库（每个 ABI ~20MB），每次构建现拉，版本号集中在这里。
+      - name: Bundle mihomo core
+        if: github.ref_name == 'wearos-mod-mihomo'
+        env:
+          MIHOMO_VERSION: v1.19.34
+        run: |
+          set -euo pipefail
+          base="https://github.com/MetaCubeX/mihomo/releases/download/${MIHOMO_VERSION}"
+          mkdir -p app/src/main/jniLibs/arm64-v8a app/src/main/jniLibs/armeabi-v7a
+          curl -fL --retry 3 --retry-delay 2 -o /tmp/mihomo-arm64.gz \
+            "${base}/mihomo-android-arm64-v8-${MIHOMO_VERSION}.gz"
+          curl -fL --retry 3 --retry-delay 2 -o /tmp/mihomo-armv7.gz \
+            "${base}/mihomo-android-armv7-${MIHOMO_VERSION}.gz"
+          gzip -dc /tmp/mihomo-arm64.gz > app/src/main/jniLibs/arm64-v8a/libmihomo.so
+          gzip -dc /tmp/mihomo-armv7.gz > app/src/main/jniLibs/armeabi-v7a/libmihomo.so
+          chmod +x app/src/main/jniLibs/arm64-v8a/libmihomo.so app/src/main/jniLibs/armeabi-v7a/libmihomo.so
+          ls -l app/src/main/jniLibs/*/libmihomo.so
+
       - name: Assemble release
         env:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
