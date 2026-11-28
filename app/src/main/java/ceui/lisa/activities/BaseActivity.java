@@ -61,6 +61,11 @@ public abstract class BaseActivity<Layout extends ViewBinding> extends AppCompat
     public static final float DENSITY_SCALE = 0.62f;
     public static final float FONT_SCALE = 0.85f;
 
+    public static final int ASK_URI = 42;
+    private FeedBack mFeedBack;
+    @Nullable
+    private SafGrantInterceptor mSafGrantInterceptor;
+
     /**
      * 把 MMKV 里持久化的 locale tag 转成 Configuration 包到 base context 上。
      * 这是「FragmentLogin 选完语言不 recreate、直接 startActivity 进下一页」也能正确显示语言的根。
