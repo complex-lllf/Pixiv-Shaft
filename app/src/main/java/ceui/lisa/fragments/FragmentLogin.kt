@@ -295,7 +295,9 @@ class FragmentLogin : BaseFragment<ActivityLoginBinding>() {
      * inflate overflow 更多菜单图标并着色。两个 inflate 点（初始化 / 切语言后重建）都必须走这里。
      */
     private fun inflateToolbarMenu() {
-        baseBind.toolbar.inflateMenu(R.menu.login_menu)
+        // Wear OS：不再 inflate 顶栏菜单 —— 那个「更多」三点贴在 1 点钟方向的圆弧外，
+        // 实机上点不到。登录页的功能入口全部是页面内的实体按钮（Token 登录 / 登录 / 注册）。
+        if (false) baseBind.toolbar.inflateMenu(R.menu.login_menu)
         baseBind.toolbar.menu.findItem(R.id.action_more)?.let { item ->
             item.icon = item.icon?.mutate()?.also { it.setTint(Color.WHITE) }
         }

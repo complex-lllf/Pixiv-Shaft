@@ -58,7 +58,7 @@ public abstract class BaseActivity<Layout extends ViewBinding> extends AppCompat
      * 用 {@code createConfigurationContext} 而不调 {@code Resources.updateConfiguration}
      * （后者全局生效、会把其他进程/Activity 一起改掉，也会绕过 AppCompat 的 locale 包装）。
      */
-    public static final float DENSITY_SCALE = 0.62f;
+    public static final float DENSITY_SCALE = 0.72f;
     public static final float FONT_SCALE = 0.85f;
 
     public static final int ASK_URI = 42;
