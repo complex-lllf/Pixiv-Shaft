@@ -754,6 +754,50 @@ public class MainActivity extends BaseActivity<ActivityCoverBinding>
             }
         }
         ViewCompat.requestApplyInsets(baseBind.contentHost);
+        applyWatchBottomBar();
+    }
+
+    /**
+     * Wear OS 底栏：贴着表盘底部圆弧的居中悬浮胶囊。
+     *
+     * <p>手表底栏不能像手机那样左右贴边 —— 表盘底部是一条弧，贴边图标的两个外角正好落在弧外，
+     * 看起来像被削掉一半。所以：
+     * <ul>
+     *   <li>高度压到 34dp（手机版 56dp），左右各留 44dp 向圆心收拢，离底 8dp；</li>
+     *   <li>去掉文字标签（{@code LABEL_VISIBILITY_UNLABELED}）：34dp 放不下「图标 + 文字」两行，
+     *       强行保留只会把图标挤成一条缝；</li>
+     *   <li>图标缩到 16dp，几个 tab 在 450px 宽的屏上刚好排开、互不粘连。</li>
+     * </ul>
+     *
+     * <p>tab 数量沿用上游「设置里可排序」的逻辑，不在这里硬砍到 4 个：少一个 tab 就少一条
+     * 浏览路径（关注画师、R18 都在里边），代价远大于多一个 16dp 图标。
+     */
+    private void applyWatchBottomBar() {
+        try {
+            ViewGroup.MarginLayoutParams lp =
+                    (ViewGroup.MarginLayoutParams) baseBind.bottomBarFrame.getLayoutParams();
+            if (lp == null) {
+                return;
+            }
+            int barHeight = dp(34);
+            lp.height = barHeight;
+            lp.leftMargin = dp(44);
+            lp.rightMargin = dp(44);
+            lp.bottomMargin = dp(8);
+            baseBind.bottomBarFrame.setLayoutParams(lp);
+
+            ViewGroup.LayoutParams navLp = baseBind.navigationView.getLayoutParams();
+            if (navLp != null) {
+                navLp.height = barHeight;
+                baseBind.navigationView.setLayoutParams(navLp);
+            }
+            baseBind.navigationView.setLabelVisibilityMode(
+                    com.google.android.material.bottomnavigation.LabelVisibilityMode
+                            .LABEL_VISIBILITY_UNLABELED);
+            baseBind.navigationView.setItemIconSize(dp(16));
+        } catch (Throwable t) {
+            t.printStackTrace();
+        }
     }
 
     /**

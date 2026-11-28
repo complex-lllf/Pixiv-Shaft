@@ -169,6 +169,52 @@ class V3FabBarController(
     private var sideInsets = Insets.NONE
 
     /**
+     * Wear OS：把「下载 + 收藏」胶囊改造成底部居中的迷你圆形按钮组。
+     *
+     * <p>手机上的胶囊是一整条 48dp 高的玻璃条，放在表盘上会横跨整个直径、两端直接被圆弧切掉。
+     * 手表版改成：
+     * <ul>
+     *   <li>每颗按钮 30dp 正圆（而不是圆角矩形），间距 8dp；</li>
+     *   <li>整组居中、离底 12dp —— 圆的最宽处在水平直径，底部往上 12dp 处的可用宽度仍然足够；</li>
+     *   <li>不再有分隔线（圆按钮之间不需要），玻璃底也去掉，避免小圆里糊成一团。</li>
+     * </ul>
+     *
+     * <p>被裁掉的下载 / 评论按钮本就置 GONE（见 [ceui.pixiv.wearos.WearOsConfig]），
+     * 实际留在屏上的只有「红心收藏」这一颗核心操作。
+     */
+    fun applyWatchMiniFabStyle() {
+        val bar = binding.root
+        (bar.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+            lp.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            lp.marginStart = 0
+            lp.marginEnd = 0
+            lp.bottomMargin = 12.ppppx
+            bar.layoutParams = lp
+        }
+        val size = 30.ppppx
+        val gap = 4.ppppx
+        listOf(binding.fabDownloadContainer, binding.fabBookmark, binding.fabComment)
+            .forEach { view ->
+                if (view.visibility != View.VISIBLE) return@forEach
+                val lp = view.layoutParams as? ViewGroup.MarginLayoutParams ?: return@forEach
+                lp.width = size
+                lp.height = size
+                lp.marginStart = gap
+                lp.marginEnd = gap
+                view.layoutParams = lp
+                val circle = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    setColor(0xE61A1A1E.toInt())
+                }
+                view.background = circle
+            }
+        // 圆按钮之间不需要竖线
+        binding.fabDivider.visibility = View.GONE
+        binding.fabCommentDivider.visibility = View.GONE
+        binding.fabBarContent.setPadding(0, 0, 0, 0)
+    }
+
+    /**
      * 靠边时的左右边距 = [sideMargin] + 那一侧的系统栏 / 挖孔 inset:两页都是 edge-to-edge,
      * 横屏三键导航的导航栏在侧边,不让开会压住外侧的收藏心。居中时两侧边距归零。
      */
@@ -201,7 +247,11 @@ class V3FabBarController(
         ViewCompat.setOnApplyWindowInsetsListener(target) { v, windowInsets ->
             val insets = windowInsets.getInsets(WindowInsetsCompat.Type.navigationBars())
             val lp = v.layoutParams as ViewGroup.MarginLayoutParams
-            val bottom = insets.bottom + 24.ppppx
+            val bottom = if (!ceui.pixiv.wearos.WearOsConfig.DOWNLOAD_AND_UGOIRA_ENABLED) {
+                12.ppppx
+            } else {
+                insets.bottom + 24.ppppx
+            }
             if (lp.bottomMargin != bottom) {
                 lp.bottomMargin = bottom
                 v.layoutParams = lp
@@ -214,6 +264,10 @@ class V3FabBarController(
         }
         if (target.isAttachedToWindow) {
             ViewCompat.requestApplyInsets(target)
+        }
+        // Wear OS：inset 那套「导航栏 + 24dp」是手机口径，手表上改为固定 12dp 的迷你圆按钮组。
+        if (!ceui.pixiv.wearos.WearOsConfig.DOWNLOAD_AND_UGOIRA_ENABLED) {
+            applyWatchMiniFabStyle()
         }
     }
 }

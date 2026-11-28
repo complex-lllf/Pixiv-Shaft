@@ -2,6 +2,7 @@ package ceui.lisa.fragments
 
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -603,6 +604,30 @@ class FragmentLogin : BaseFragment<ActivityLoginBinding>() {
     private fun setupLoginPage() {
         val page = baseBind.loginPage
 
+        // Wear OS：Refresh Token 是登录页的首选入口。
+        // 手表上「点浏览器登录 → 选浏览器 → 网页 OAuth → 回跳」几乎走不通（多数表没有可用浏览器，
+        // 有也会在 Custom Tab 里被系统杀掉），所以把 token 输入框做成第一个控件，
+        // 复用 LandingViewModel.startRefreshTokenLogin 里已经跑通的 grant_type=refresh_token 链路。
+        page.tokenLoginButton.setOnClickListener {
+            val token = page.tokenInput.text?.toString()?.trim().orEmpty()
+            if (token.isEmpty()) {
+                Common.showToast(getString(R.string.refresh_token_invalid_toast), 2)
+            } else {
+                hideKeyboard(page.tokenInput)
+                page.tokenInput.setText("")
+                Common.showToast(getString(R.string.trying_login), 2)
+                viewModel.startRefreshTokenLogin(token)
+            }
+        }
+        page.tokenInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) {
+                page.tokenLoginButton.performClick()
+                true
+            } else {
+                false
+            }
+        }
+
         page.loginButton.setOnClickListener {
             checkAndNext {
                 openProxyHint {
@@ -709,6 +734,16 @@ class FragmentLogin : BaseFragment<ActivityLoginBinding>() {
     }
 
     // ── Helpers ──
+
+    /** 收起软键盘：手表上键盘几乎占满整块屏幕，登录请求发出后必须立刻让出可视区域。 */
+    private fun hideKeyboard(target: View) {
+        try {
+            val imm = mContext.getSystemService(Context.INPUT_METHOD_SERVICE)
+                    as? android.view.inputmethod.InputMethodManager
+            imm?.hideSoftInputFromWindow(target.windowToken, 0)
+        } catch (_: Exception) {
+        }
+    }
 
     private fun openWebPage(url: String, title: String) {
         startActivity(Intent(mContext, TemplateActivity::class.java).apply {

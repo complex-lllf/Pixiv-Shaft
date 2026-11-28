@@ -305,6 +305,7 @@ abstract class FeedFragment(
         // ⚠️ 由此推论：[onListReady] 里不要 setRecycledViewPool 装共享池——共享池 attachCount != 0
         // 时 setAdapter 不清它，[rebuildList] 就会串类型。
         listView.adapter = adapter
+        applyWatchListInsets(listView)
         onListReady(listView)
         // 必须记在 onListReady 之后：有的页面在那里主动 itemAnimator = null（历史页/事件页），
         // 记早了换代结束会把 DefaultItemAnimator 装回它们身上，等于替它们把动画又打开。
@@ -349,6 +350,7 @@ abstract class FeedFragment(
             )
         }
         listView.layoutManager = layoutManager
+        applyWatchListInsets(listView)
         onListReady(listView)
         rebindItems()
         render(feedViewModel.uiState.value)
@@ -423,6 +425,29 @@ abstract class FeedFragment(
 
     /** 列表就绪回调：加 ItemDecoration、共享 RecycledViewPool 等。 */
     protected open fun onListReady(listView: RecyclerView) {}
+
+    /**
+     * Wear OS：给列表留出表盘上下两条圆弧的安全带，并把焦点交给列表。
+     *
+     * <p>圆屏上，「贴边」和「被裁切」是同一件事：第一张卡片如果从 y=0 开始，
+     * 它的左上/右上角一定落在圆弧之外，标题首字直接被吃掉。所以列表本身要留
+     * 上 44dp / 下 48dp 的 padding —— 关键是 **{@code clipToPadding = false}**：
+     * 内容仍然可以滚进这块 padding 区域（视觉上铺满到物理边缘、黑边不存在），
+     * 但滚动停止时首尾卡片会自然停在屏幕中央的安全区里。
+     *
+     * <p>左右不设 padding（0dp）：横向铺满才像圆屏该有的样子。
+     *
+     * <p>顺便 {@code requestFocus()}：Wear 的旋转表冠/表圈是往「当前焦点 View」投递
+     * 滚轮事件的，焦点不在列表上时表冠转了页面不动。
+     */
+    protected fun applyWatchListInsets(listView: RecyclerView) {
+        val density = resources.displayMetrics.density
+        listView.clipToPadding = false
+        listView.setPadding(0, Math.round(44f * density), 0, Math.round(48f * density))
+        listView.isFocusable = true
+        listView.isFocusableInTouchMode = true
+        listView.requestFocus()
+    }
 
     /**
      * 首屏加载态画哪种骨架图；返回 null = 本页不用骨架，fallback 转圈圈。

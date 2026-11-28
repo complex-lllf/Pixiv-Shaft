@@ -116,6 +116,7 @@ public abstract class BaseFragment<Layout extends ViewBinding> extends Fragment 
                 horizon();
             }
             applyToolbarInsets(mActivity, view);
+            applyWatchListInsets(view);
             requestListFocus(view);
         } catch (Exception e) {
             e.printStackTrace();
@@ -147,6 +148,44 @@ public abstract class BaseFragment<Layout extends ViewBinding> extends Fragment 
         }
     }
 
+    /** Wear OS 列表安全带：上 44dp / 下 48dp，左右 0，且不裁切 padding 区，见 {@link #applyWatchListInsets(View)}。 */
+    public static final int WATCH_LIST_PADDING_TOP_DP = 44;
+    public static final int WATCH_LIST_PADDING_BOTTOM_DP = 48;
+
+    /**
+     * 给视图树里所有 {@link androidx.recyclerview.widget.RecyclerView} 套上圆屏安全带。
+     *
+     * <p>圆屏上下各是一段弧：列表如果从 y=0 铺到 y=H，首尾卡片一定被弧线切掉。
+     * 留 44dp / 48dp 的上下 padding 让卡片停在屏幕中央的安全区，
+     * 同时 {@code clipToPadding=false} 让内容可以滚进这块区域 —— 视觉上仍然铺满到物理边缘，
+     * **不会出现矩形黑边**（这正是 {@code android.R.id.content} 不能加 inset 的原因）。
+     *
+     * <p>baseFragment 兜底处理非 FeedFragment 的列表（设置页、历史页、评论页等）；
+     * 真正的瀑布流走 {@code :feeds} 的 {@code applyWatchListInsets}，在 onListReady 时再套一次。
+     */
+    public static void applyWatchListInsets(@NonNull View root) {
+        android.content.res.Resources res = root.getResources();
+        float density = res.getDisplayMetrics().density;
+        int padTop = Math.round(WATCH_LIST_PADDING_TOP_DP * density);
+        int padBottom = Math.round(WATCH_LIST_PADDING_BOTTOM_DP * density);
+        applyWatchListInsetsRecursive(root, padTop, padBottom);
+    }
+
+    private static void applyWatchListInsetsRecursive(View view, int padTop, int padBottom) {
+        if (view instanceof androidx.recyclerview.widget.RecyclerView) {
+            androidx.recyclerview.widget.RecyclerView list =
+                    (androidx.recyclerview.widget.RecyclerView) view;
+            list.setClipToPadding(false);
+            list.setPadding(0, padTop, 0, padBottom);
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                applyWatchListInsetsRecursive(group.getChildAt(i), padTop, padBottom);
+            }
+        }
+    }
+
     /** 深度优先找视图树里第一个 RecyclerView；没有就返回 null。 */
     @Nullable
     private static View findFirstRecyclerView(@Nullable View root) {
@@ -171,7 +210,12 @@ public abstract class BaseFragment<Layout extends ViewBinding> extends Fragment 
     /** Shared with plain Fragments that use the settings toolbar layout. */
     public static void applyToolbarInsets(@NonNull FragmentActivity activity, @NonNull View root) {
         View toolbar = root.findViewById(R.id.toolbar);
-        if (toolbar == null || !toolbar.getFitsSystemWindows()) {
+        if (toolbar == null) {
+            return;
+        }
+        // Wear OS：高度压到 34dp、左右各 42dp，让标题/菜单向表盘顶部圆弧中心收拢。
+        ceui.lisa.activities.BaseActivity.applyWatchToolbar(toolbar);
+        if (!toolbar.getFitsSystemWindows()) {
             return;
         }
         if (activity instanceof ceui.lisa.activities.BaseActivity
