@@ -2,6 +2,8 @@ import java.security.SecureRandom
 
 apply plugin: 'com.android.application'
 apply plugin: 'kotlin-parcelize'
+// Wear OS Compose Material 3
+apply plugin: 'org.jetbrains.kotlin.plugin.compose'
 // 注解处理器（Glide / Room / Hilt）全部走 KSP，本仓已不再使用 kapt。
 apply plugin: 'com.google.devtools.ksp'
 apply plugin: 'com.google.dagger.hilt.android'
@@ -248,6 +250,7 @@ android {
     }
 
     buildFeatures {
+        compose = true
         viewBinding = true
         buildConfig = true // 启用 BuildConfig
         resValues = true // AGP 9 起默认关闭；app_name / out_wake_label 靠 resValue 生成
@@ -341,6 +344,17 @@ dependencies {
 
     implementation fileTree(dir: 'libs', include: ['*.jar', '*.aar'])
     implementation libs.androidxAppcompat
+
+    // ── Wear OS Compose Material 3 ────────────────────────────────
+    implementation platform(libs.composeBom)
+    implementation libs.composeUi
+    implementation libs.composeFoundation
+    implementation libs.composeMaterial
+    implementation libs.composeMaterialIconsExtended
+    implementation libs.activityCompose
+    implementation libs.wearComposeMaterial3
+    implementation libs.wearComposeFoundation
+    implementation libs.coilCompose
     implementation libs.androidxConstraintLayout
     implementation libs.androidxRecyclerView
     implementation libs.androidxSwipeRefreshLayout
