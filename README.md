@@ -1,317 +1,174 @@
 <div align="center">
 
-<a href="https://pixshaft.com" title="pixshaft.com — the Shaft website">
-  <img src="snap/pixshaft/hero-en.svg" alt="Shaft — the whole of Pixiv, in your pocket" width="100%">
-</a>
+# Pixiv-Shaft · Wear OS 版
 
-<br>
+从 [CeuiLiSA/Pixiv-Shaft](https://github.com/CeuiLiSA/Pixiv-Shaft) `classic` 分支拉出的**手表专用裁剪分支**（`wearos-mod`）。
+只做一件事：把「看插画」这件事塞进一块 1.4 英寸的圆形 AMOLED 里，并且**能用表冠滚、能用手指点到**。
 
-[![GitHub Stars](https://img.shields.io/github/stars/CeuiLiSA/Pixiv-Shaft?style=for-the-badge&logo=github&color=f5c842)](https://github.com/CeuiLiSA/Pixiv-Shaft/stargazers)
-[![GitHub Forks](https://img.shields.io/github/forks/CeuiLiSA/Pixiv-Shaft?style=for-the-badge&logo=github&color=8ac6d1)](https://github.com/CeuiLiSA/Pixiv-Shaft/network/members)
-[![GitHub Release](https://img.shields.io/github/v/release/CeuiLiSA/Pixiv-Shaft?style=for-the-badge&logo=android&color=3ddc84)](https://github.com/CeuiLiSA/Pixiv-Shaft/releases/latest)
-[![License](https://img.shields.io/github/license/CeuiLiSA/Pixiv-Shaft?style=for-the-badge&color=blue)](./LICENSE)
-
-[![Build Status](https://img.shields.io/github/actions/workflow/status/CeuiLiSA/Pixiv-Shaft/gradle.yml?style=flat-square&label=build)](https://github.com/CeuiLiSA/Pixiv-Shaft/actions)
-[![Issues](https://img.shields.io/github/issues/CeuiLiSA/Pixiv-Shaft?style=flat-square&color=brightgreen)](https://github.com/CeuiLiSA/Pixiv-Shaft/issues)
-[![Issues Closed](https://img.shields.io/github/issues-closed/CeuiLiSA/Pixiv-Shaft?style=flat-square&color=9466ff)](https://github.com/CeuiLiSA/Pixiv-Shaft/issues?q=is%3Aissue+is%3Aclosed)
-[![Last Commit](https://img.shields.io/github/last-commit/CeuiLiSA/Pixiv-Shaft?style=flat-square)](https://github.com/CeuiLiSA/Pixiv-Shaft/commits)
-[![Code Size](https://img.shields.io/github/languages/code-size/CeuiLiSA/Pixiv-Shaft?style=flat-square)](https://github.com/CeuiLiSA/Pixiv-Shaft)
-[![Top Language](https://img.shields.io/github/languages/top/CeuiLiSA/Pixiv-Shaft?style=flat-square&color=7f52ff)](https://github.com/CeuiLiSA/Pixiv-Shaft)
-[![Contributors](https://img.shields.io/github/contributors/CeuiLiSA/Pixiv-Shaft?style=flat-square&color=orange)](https://github.com/CeuiLiSA/Pixiv-Shaft/graphs/contributors)
-[![Downloads](https://img.shields.io/github/downloads/CeuiLiSA/Pixiv-Shaft/total?style=flat-square&color=e74c3c)](https://github.com/CeuiLiSA/Pixiv-Shaft/releases)
-
-**PixShaft (Shaft)** is an open-source third-party Pixiv client for Android — illustrations, manga, novels, rankings, FANBOX and pixiv COMIC, all in one app. Material You, fluid, and it doesn't feel third-party at all.
-
-[<img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" alt="Get it on Google Play" width="200">](https://play.google.com/store/apps/details?id=ceui.pixiv.pshaft)
-&nbsp;&nbsp;
-[<img src="https://img.shields.io/badge/GitHub-Releases-181717?style=for-the-badge&logo=github" alt="GitHub Releases">](https://github.com/CeuiLiSA/Pixiv-Shaft/releases/latest)
-&nbsp;&nbsp;
-[<img src="https://img.shields.io/badge/🌐_Website-pixshaft.com-7c5cff?style=for-the-badge" alt="Website">](https://pixshaft.com)
-&nbsp;&nbsp;
-[<img src="https://img.shields.io/badge/💗_Sponsor-爱发电-946ce6?style=for-the-badge" alt="Sponsor on Afdian">](https://afdian.com/a/pixshaft)
-
-<sub>Android 7.0+ · direct connection in mainland China · free, open source, no ads</sub>
+</div>
 
 ---
 
-**English** | [简体中文](./README/README.zh-CN.md) | [日本語](./README/README.ja.md)
+## 这个版本是什么
 
-</div>
+不是上游的「换皮主题」，而是一次**功能取舍 + 交互重写**：
 
-> [!NOTE]
-> This is an unofficial third-party client for [Pixiv](https://www.pixiv.net). All illustrations, manga, and novel works are copyrighted by their respective creators or Pixiv. This project is open-source for learning and communication purposes only.
+| 维度 | 手机版（上游） | 本分支（Wear OS） |
+|---|---|---|
+| 屏幕 | 矩形，任意尺寸 | 圆形表盘，全幅铺满，**不做矩形黑边内缩** |
+| 导航 | 底部 5 tab + 抽屉 | **沿表盘内壁圆弧贴边的圆按钮**（顶部 3 颗 / 底部 4 颗） |
+| 登录 | 浏览器 OAuth | **粘贴 Refresh Token 一键登录**（OAuth 保留为兜底） |
+| 端侧 AI | 超分 / 抠图 / 漫画翻译 / RIFE / 小说 AI 翻译 | 全部裁剪为空函数占位，**推理 runtime 与模型权重已从 APK 移除** |
+| 内容 | 插画 + 小说 + 漫画 + 特辑 + FANBOX + 画单 | 只保留**插画浏览**（推荐 / 排行榜 / 搜索 / 我的） |
+| 下载 | 批量 / 原图 / Aria2 NAS | 全部 stub，详情页不显示下载与动图播放入口 |
+| 动图 | 解压 + 帧合成 + 补帧播放 | **只显示静态封面** |
+| 体积 | ~70 MB | **约 18 MB（release，含双 ABI）** |
+| ABI | arm64-v8a | **armeabi-v7a + arm64-v8a**（Galaxy Watch 4~7 是 32 位用户空间） |
 
-<br>
+**保留的底线功能**：以图搜图、Refresh Token 登录、插画推荐、排行榜、搜索、我的（红心收藏 / 关注画师）、
+网络直连（SNI 绕过 / OkHttp 拦截器 / 证书校验）—— 这些一行都没有被裁。
 
-<div align="center">
-  <img src="snap/pixshaft/capabilities-en.svg" alt="Built for browsing Pixiv — illustrations, manga, novels, rankings, PixiVision, FANBOX, pixiv COMIC, trending tags, following feed, ugoira interpolation, GIF/MP4, batch download, resumable downloads, reverse image search, watch later, local library, network self-check, image mirrors, tablet two-pane, multi-account, custom accent color, dark mode, Material You" width="100%">
-</div>
+## 安装
 
-## ✨ Features
+CI 每次构建都会产出两个 artifact（`Actions` → 选一次 run → 底部 `Artifacts`）：
 
-### A Pixiv client that can actually keep up
-From browsing and discovery to downloads and bookmarks, from FANBOX to pixiv COMIC — everything you'd want to do on Pixiv, done properly.
-
-<table>
-<tr>
-<td width="50%" valign="top">
-
-#### 🎯 A feed made for you
-Personalised illustration, manga and novel recommendations, trending tags refreshed in real time — every pull-to-refresh is a new surprise.
-
-#### 🏆 Rankings & chart hub
-Daily / weekly / monthly rankings with a date picker to revisit any day; the Discover tab adds bookmark charts, AI charts, charts by era, wallpaper charts, tag zones and artist charts.
-
-#### 🔍 Powerful search & filters
-Six sort orders, upload period, bookmark-count range, aspect ratio and resolution, a three-way AI switch — and sorting by popularity **without** Pixiv Premium.
-
-#### 🖼️ Reverse image search
-SauceNAO / TinEye / IQDB / Ascii2D, one tap to find the source.
-
-#### 🎁 FANBOX & pixiv COMIC
-Native FANBOX: post feed, recommended creators, full post bodies and plans — no more hand-off to the browser; the pixiv COMIC home lives in the app too. One account, everything connected.
-
-#### 📖 Novel reader · local library
-Series, chapters, bookmarks and a progress percentage, with related illustrations mixed in automatically; point it at a folder to read local txt files, and bookmarking saves the whole novel as TXT.
-
-</td>
-<td width="50%" valign="top">
-
-#### 👥 Fast multi-account switching
-Follows, DMs, bookmarks — hop freely between accounts.
-
-#### ⬇️ Batch download · resumable
-Queue a whole set at once and pick up from where a flaky network dropped it; batch-rename with naming templates, export captions alongside, or hand the jobs to aria2 on your NAS.
-
-#### 🙈 Mute settings
-Manage by tag and by artist separately, or mute a single work in place — cards get blurred and one tap reveals them.
-
-#### 🔖 Watch later
-Long-press a card to stash it. Purely local, never reported — collect a batch and browse at leisure.
-
-#### 📡 Network self-check · painless direct connection
-Built-in network test page: DNS, App API, web endpoints and a real image download are checked one by one, and IPv6 pollution gets called out on the spot. Slow? Switch images to pixiv.cat / pixiv.re / pixiv.nl or your own reverse proxy, or use your own App API proxy.
-
-#### ⚡ Instant cold start · local first
-Home recommendations, rankings and latest works open instantly from the last snapshot while the network refreshes quietly in the background; bookmarks and follows go into a persistent queue so a tap while offline is never lost.
-
-</td>
-</tr>
-</table>
-
-## 📱 Interface
-
-### Every screen, polished
-Real-device captures — what you see here is exactly what you get when you open the app.
-
-<table>
-<tr>
-<td align="center" width="33%"><img src="snap/pixshaft/frames/home.webp" width="300" alt="Home — recommendations and rankings in one screen"><br><b>Home</b><br><sub>Recommendations & rankings, one screen away</sub><br><sub>Personalised feed · Rankings carousel · One-tap bookmark</sub></td>
-<td align="center" width="33%"><img src="snap/pixshaft/frames/detail.webp" width="300" alt="Artwork detail — high-resolution viewing"><br><b>Viewer</b><br><sub>High-res viewing, every detail</sub><br><sub>Multi-page fold · Download / bookmark / comment capsule · Load original · Reverse search</sub></td>
-<td align="center" width="33%"><img src="snap/pixshaft/frames/filters.webp" width="300" alt="Search filters"><br><b>Search</b><br><sub>Exactly what you're looking for</sub><br><sub>Six sort orders · Bookmark-count range · AI three-way · Safe only</sub></td>
-</tr>
-<tr>
-<td align="center"><img src="snap/pixshaft/frames/profile.webp" width="300" alt="Artist profile"><br><b>Artist</b><br><sub>Step into the artist's world</sub><br><sub>Advanced tag search · Works / bookmarks nav · Add to home screen</sub></td>
-<td align="center"><img src="snap/pixshaft/frames/gallery.webp" width="300" alt="Artist works wall"><br><b>Works wall</b><br><sub>Illustrations, manga and novels, tab by tab</sub><br><sub>Waterfall gallery · Bookmark from the card · Manga series</sub></td>
-<td align="center"><img src="snap/pixshaft/frames/discover.webp" width="300" alt="Discover — features, columns and chart hub"><br><b>Discover</b><br><sub>Features, columns & chart hub</sub><br><sub>Manga / novel columns · PixiVision · Trending tags · Chart hub</sub></td>
-</tr>
-<tr>
-<td align="center"><img src="snap/pixshaft/frames/tags.webp" width="300" alt="Trending tags"><br><b>Trending tags</b><br><sub>Live trends, with cover previews</sub><br><sub>Real-time tags · Cover preview · One tap in</sub></td>
-<td align="center"><img src="snap/pixshaft/frames/download.webp" width="300" alt="Download queue"><br><b>Downloads</b><br><sub>Batch download · queue management</sub><br><sub>Batch queue · Resumable · Caption export · Batch rename · aria2 remote</sub></td>
-<td align="center"><img src="snap/pixshaft/frames/manga.webp" width="300" alt="Manga series"><br><b>Manga</b><br><sub>Serialised manga, chapter by chapter</sub><br><sub>Follow series · Read whole chapters · Batch download / bookmark</sub></td>
-</tr>
-<tr>
-<td align="center"><img src="snap/pixshaft/frames/manga-read.webp" width="300" alt="Manga reader"><br><b>Manga reader</b><br><sub>Turns like paper, immersive</sub><br><sub>Two-way paging · Bookmarks · Translate the whole series · Night mode</sub></td>
-<td align="center"><img src="snap/pixshaft/frames/novel.webp" width="300" alt="Novel reader"><br><b>Novel reader</b><br><sub>Immersive reading</sub><br><sub>Progress percentage · Auto-mixed illustrations · Local txt library</sub></td>
-<td></td>
-</tr>
-</table>
-
-<details>
-<summary><b>More about each screen</b></summary>
-<br>
-
-- **Home** — rankings preview in a horizontal strip, a personalised waterfall feed, bookmark straight from the card, long-press for the action menu. On a tablet in landscape you can turn on two-pane: list on the left, detail on the right.
-- **Viewer** — ZoomImage engine for silky zooming, three double-tap behaviours to choose from, force-load the original at any time. Multi-page works fold into one and expand with a tap or open in the reader; download, bookmark and comments sit in a floating capsule, with reverse image search and AI upscaling on the same screen.
-- **Search** — switch between six sort orders with one tap: popularity preview, newest, oldest, popular, popular (male), popular (female). Stack on search scope, type, upload period, bookmark-count range, aspect ratio and resolution, plus a three-way AI switch (any / hide / only) — sorting by popularity needs no Pixiv Premium.
-- **Artist** — follow artists you like and see their illustrations, manga, novels, manga series and bookmarks at a glance; the advanced tag search panel digs through all of that artist's tags, and the profile can be pinned to your home screen.
-- **Discover** — manga and novel columns on top, then official PixiVision features, live trending tags and newest uploads; further down, bookmark charts, AI charts, charts by era, wallpaper charts, tag zones and artist charts — good work always surfaces.
-- **Trending tags** — Original, VTuber, Genshin, Wuthering Waves, Blue Archive… trending tags refreshed in real time with cover previews.
-- **Downloads** — queue a whole set, with downloading / waiting / done sections; resume from where the connection dropped, batch-rename with naming templates, export captions alongside, or send jobs straight to aria2 on your NAS.
-- **Manga** — series shown chapter by chapter; follow the author to never miss an update. Open to read, batch download a whole set, and bookmark / un-bookmark while multi-selecting.
-- **Manga reader** — previous / next chapter flow, paging direction, progress bar, table of contents, bookmarks and night mode; "translate the whole series" keeps running in the background after you leave the viewer.
-- **Novel reader** — series, contents, night mode, font size / line spacing / background to taste, an always-on progress percentage at the bottom, and related illustrations mixed in automatically. Pick a folder to read local txt; bookmarking saves the whole TXT.
-
-</details>
-
-## 🤖 AI
-
-### AI on board, one level up
-Generative AI in your pocket — sharper images, manga you can read, characters cut out in a tap, smoother ugoira.
-
-<table>
-<tr>
-<td width="50%" valign="top">
-
-#### 🔍 Super-resolution upscaling
-AI super-resolution enlarges low-res illustrations 2–4×, rebuilding hair strands and line detail so thumbnails and old images come back in HD.
-- 2× / 4× smart upscaling
-- Line-art sharpening · denoise
-- On-device inference · nothing uploaded
-
-#### ✂️ Smart cut-out
-Separate character from background in one tap, with edges clean down to single hairs, and export a transparent PNG — avatars, stickers and fan-art material ready to go.
-- Hair-level edges
-- Transparent PNG export
-- Batch processing
-
-</td>
-<td width="50%" valign="top">
-
-#### 💬 Manga translation (OCR + MT)
-Detects speech bubbles automatically, translates in place and re-typesets; "translate the whole series" finishes multiple pages in one go and keeps running after you leave the viewer. Besides the built-in engine you can plug in your own OpenAI-compatible endpoint.
-- Automatic bubble detection
-- Translate whole series · runs in background
-- Custom AI endpoint · streaming
-
-#### 🎞️ Ugoira frame interpolation (RIFE)
-RIFE interpolation adaptively brings ugoira up to 2× / 4×, close to the 50 fps ceiling; playback uses a frame-sequence player so motion no longer depends on the device.
-- Adaptive 2× / 4×
-- Save as H.264 MP4
-- A fraction of the size of a GIF
-
-</td>
-</tr>
-</table>
-
-<sub>AI features keep evolving — more coming.</sub>
-
-## 🛠️ Under the hood
-
-<div align="center">
-  <img src="snap/pixshaft/tech-en.svg" alt="Tech stack — Kotlin, Material Design 3, MVVM, Retrofit 2, Room, Glide, in-house Feeds framework, witstudio, actionqueue, Cronet, Activity Embedding, Target SDK 36" width="100%">
-</div>
-
-A modern Android stack, Kotlin-first, with a clear architecture and an eye on performance and battery. See the module docs for the in-house pieces: [feeds](./docs/feeds-module.md) · [actionqueue](./docs/action-queue.md) · [direct connect](./docs/direct-connect.md) · [image host](./docs/image-host.md).
-
-### Building from source
+- `Pixiv-Shaft-WearOS-release` —— R8 收缩后的发布包，**日常装机用这个**
+- `Pixiv-Shaft-WearOS` —— debug 包，仅手动触发 `build_type=debug` 时产出
 
 ```bash
-git clone https://github.com/CeuiLiSA/Pixiv-Shaft.git
-cd Pixiv-Shaft
-
-./gradlew assembleDebug      # debug APK
-./gradlew assembleRelease    # release APK (needs a signing config)
+# 首次安装（或从其它签名的包切过来）
+adb install -r Pixiv-Shaft-WearOS-release.apk
 ```
 
-**Requirements:** JDK 17+, Android SDK 36 · Min SDK 24 (Android 7.0), Target SDK 36 (Android 16)
+包名：release `ceui.pixiv.pshaft`、debug `ceui.pixiv.cshaft`（两个可以共存）。
 
-> **Windows build tip:** If cloning to a non-system drive (e.g. `D:\`, `R:\`), KSP may fail with `different roots`. See [Windows KSP Cross-Drive Troubleshooting](docs/windows-ksp-cross-drive-troubleshooting.md).
+### 覆盖升级不丢登录态
 
-## 💎 Plans
+从某个版本起，本分支固定用**同一把签名证书**（`wearos_fixed.jks`）签所有包，
+因此后续版本可以 `adb install -r` 直接覆盖，登录态 / 设置 / 缓存都保留。
+CI 每次都会把实际签进 APK 的证书指纹打到日志与 Job Summary：
 
-Shaft itself is free, open source and ad-free forever, with every feature unlocked — including AI upscaling, cut-out, manga translation and ugoira interpolation. The one thing with a quota is **"sort any keyword by popularity"**, because it uses shared search resources. Subscribing only multiplies that quota; it never unlocks exclusive features.
+```
+V2 Signer: certificate DN: CN=WearOS, OU=Mod, O=WearOS, L=Local, ST=Local, C=CN
+V2 Signer: certificate SHA-256 digest: e5b3550505843afe400b5352bda7b5c6d200278d418734c0e5909ce87a91add6
+```
 
-| | Free | Pro | Max |
-|---|---|---|---|
-| Popularity-sort quota | 1× | 5× | 20× |
-| All illustration / manga / novel / ranking features | ✅ | ✅ | ✅ |
-| AI upscaling, cut-out, translation, interpolation | ✅ | ✅ | ✅ |
-| Sort any keyword by popularity | basic quota, then falls back to popularity preview | ✅ | ✅ |
-| Auto-renew | — | no, falls back to Free on expiry | no, falls back to Free on expiry |
+如果某次构建的指纹和上面**不一致**，说明签名材料没注入成功，那个包不要用来升级（先卸载再装）。
 
-Already a pixiv Premium member? Popularity sort goes straight through the official API — unlimited, no subscription needed. The in-app **Usage** page shows remaining quota and lets you order directly; orders placed on Afdian can be claimed with "Restore purchase". Prices and details: [pixshaft.com](https://pixshaft.com/#pricing) · [afdian.com/a/pixshaft](https://afdian.com/a/pixshaft).
+## 构建
 
-## ❓ FAQ
+### 云端（推荐）
 
-<details><summary><b>Are PixShaft and Shaft the same app?</b></summary><br>Yes. PixShaft is the public name on Google Play and at pixshaft.com; the project codename is Shaft (repository <code>Pixiv-Shaft</code>). Same open-source code, same team — look for pixshaft.com.</details>
-<details><summary><b>Is PixShaft an official app?</b></summary><br>No. PixShaft (Shaft) is an unofficial third-party Pixiv client, open-sourced for learning and communication only. All illustrations, manga and novels are copyrighted by their creators or Pixiv.</details>
-<details><summary><b>Do I have to pay, or have Premium?</b></summary><br>The app is completely free, open source and ad-free, with nothing locked — including AI upscaling, cut-out, manga translation and ugoira interpolation. The only quota is on "sort any keyword by popularity" (it uses shared search resources): free users get a base quota and fall back to popularity preview when it runs out, or you can turn off default popularity sorting in Settings and keep the quota for when you need it. For more quota, subscribe to Pro (5×) or Max (20×); pixiv Premium members go straight through the official API with no limit and no subscription.</details>
-<details><summary><b>Does direct connection work in mainland China?</b></summary><br>Yes. Shaft ships with a direct-connection scheme, so mainland users can browse without an extra proxy. If it won't connect, open the built-in network test page — DNS, App API, web endpoints and a real image download are checked one by one and IPv6 pollution is called out; slow images can be switched to pixiv.cat / pixiv.re / pixiv.nl or your own reverse proxy, and you can also fill in your own App API proxy.</details>
-<details><summary><b>If a download breaks halfway, is it wasted?</b></summary><br>No. Downloads are resumable — retries and cold starts continue from the last progress. There's also batch rename, naming-template organisation, automatic caption export, "low-key download" (downloaded images don't crowd the front of your gallery or WeChat / QQ pickers), and remote download to aria2 on your NAS.</details>
-<details><summary><b>Tablet support?</b></summary><br>Yes. In landscape you can enable two-pane mode: the feed in the left third, the artwork detail in the right two-thirds — tap and it opens on the right, no backing out. It's a switch; turn it off any time.</details>
-<details><summary><b>Which Android versions?</b></summary><br>Android 7.0 and up (Min SDK 24), targeting Android 16 (Target SDK 36).</details>
-<details><summary><b>Where do I download it?</b></summary><br>Install from <a href="https://play.google.com/store/apps/details?id=ceui.pixiv.pshaft">Google Play</a>, or grab the latest APK from <a href="https://github.com/CeuiLiSA/Pixiv-Shaft/releases/latest">GitHub Releases</a>. It's fully open source — build it yourself if you like.</details>
+`.github/workflows/build_wearos.yml`：
 
-More in the [FAQ](./FAQ.md) · [install FAQ](./FAQ-install.md) · [download path & filename guide](./DOWNLOAD.md).
+- `push` 到 `wearos-mod` → **只出 release**（单 flavor，约 13 分钟）
+- 手动 `Run workflow`，可三选一：`release`（默认）/ `debug` / `both`
 
-## 🤝 Contributing
+### 本地
 
-Contributions are welcome! Feel free to open issues or submit pull requests.
+```bash
+./gradlew assembleGithubRelease      # 出 app/build/outputs/apk/github/release/app-github-release.apk
+./gradlew assembleGithubDebug        # 调试包
+```
 
-For V3 UI work, start with the [V3 design philosophy](docs/v3-design-philosophy.md), [component gallery](mockup/v3-design-system/index.html), and [page starter](mockup/v3-design-system/starter.html).
+本地没有 keystore 时会自动回退到 Android 默认 debug 签名（能装，但不能覆盖升级线上的包）：
 
-### 🏆 Top Contributors
+```bash
+# 想本地也复现固定签名，把证书放到 app/wearos_fixed.jks 并注入三个环境变量
+export KEY_STORE_PASSWORD=wearos123456
+export KEY_ALIAS=wearos_key
+export KEY_PASSWORD=wearos123456
+```
 
-<table>
-  <tr>
-    <td align="center"><a href="https://github.com/CeuiLiSA"><img src="https://avatars.githubusercontent.com/u/32817377?v=4" width="72" height="72" style="border-radius:50%" alt="CeuiLiSA"/><br/><sub><b>🥇 CeuiLiSA</b></sub></a><br/><sub>521 commits</sub><br/><sub>+143,913 / −85,914</sub></td>
-    <td align="center"><a href="https://github.com/sunbeams001"><img src="https://avatars.githubusercontent.com/u/3478170?v=4" width="72" height="72" style="border-radius:50%" alt="sunbeams001"/><br/><sub><b>🥈 sunbeams001</b></sub></a><br/><sub>504 commits</sub><br/><sub>+21,001 / −9,963</sub></td>
-    <td align="center"><a href="https://github.com/SoxiaLiSA"><img src="https://avatars.githubusercontent.com/u/162939383?v=4" width="72" height="72" style="border-radius:50%" alt="SoxiaLiSA"/><br/><sub><b>🥉 SoxiaLiSA</b></sub></a><br/><sub>332 commits</sub><br/><sub>+52,639 / −15,211</sub></td>
-    <td align="center"><a href="https://github.com/4ragaki"><img src="https://avatars.githubusercontent.com/u/23445216?v=4" width="72" height="72" style="border-radius:50%" alt="4ragaki"/><br/><sub><b>4ragaki</b></sub></a><br/><sub>41 commits</sub><br/><sub>+1,231 / −201</sub></td>
-    <td align="center"><a href="https://github.com/duzhaokun123"><img src="https://avatars.githubusercontent.com/u/39830683?v=4" width="72" height="72" style="border-radius:50%" alt="duzhaokun123"/><br/><sub><b>duzhaokun123</b></sub></a><br/><sub>37 commits</sub><br/><sub>+1,174 / −717</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><a href="https://github.com/0-a-e"><img src="https://avatars.githubusercontent.com/u/42256381?v=4" width="72" height="72" style="border-radius:50%" alt="0-a-e"/><br/><sub><b>0-a-e</b></sub></a><br/><sub>19 commits</sub><br/><sub>+907 / −839</sub></td>
-    <td align="center"><a href="https://github.com/Lostin-Tianyi"><img src="https://avatars.githubusercontent.com/u/158666756?v=4" width="72" height="72" style="border-radius:50%" alt="Lostin-Tianyi"/><br/><sub><b>Lostin-Tianyi</b></sub></a><br/><sub>17 commits</sub><br/><sub>+1,080 / −149</sub></td>
-    <td align="center"><a href="https://github.com/SodaWithoutSparkles"><img src="https://avatars.githubusercontent.com/u/64138578?v=4" width="72" height="72" style="border-radius:50%" alt="SodaWithoutSparkles"/><br/><sub><b>SodaWithoutSparkles</b></sub></a><br/><sub>16 commits</sub><br/><sub>+351 / −273</sub></td>
-    <td align="center"><a href="https://github.com/LoxiaLiSA"><img src="https://avatars.githubusercontent.com/u/81730053?v=4" width="72" height="72" style="border-radius:50%" alt="LoxiaLiSA"/><br/><sub><b>LoxiaLiSA</b></sub></a><br/><sub>14 commits</sub><br/><sub>+50,536 / −15,637</sub></td>
-    <td align="center"><a href="https://github.com/yxsra"><img src="https://avatars.githubusercontent.com/u/49748345?v=4" width="72" height="72" style="border-radius:50%" alt="yxsra"/><br/><sub><b>yxsra</b></sub></a><br/><sub>11 commits</sub><br/><sub>+182 / −53</sub></td>
-  </tr>
-</table>
+工具链版本**刻意不动**：Gradle 9.1.0 / AGP 9.0.1 / Kotlin 2.2.21（与上游 `classic` 一致），
+只在 `pluginManagement` 里补了 `google()` / `mavenCentral()`，避免插件 marker 解析单点依赖 Plugin Portal。
 
-<sub>Commits from the GitHub contributors API; lines added / removed from <code>git log --numstat</code>. Snapshot taken 2026-04-21 — see the [live list](https://github.com/CeuiLiSA/Pixiv-Shaft/graphs/contributors).</sub>
+## 圆屏 UI 是怎么做的
 
-### All contributors
+### 1. 全幅，不切方块
 
-<a href="https://github.com/CeuiLiSA/Pixiv-Shaft/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=CeuiLiSA/Pixiv-Shaft" alt="Contributors" />
-</a>
+根容器 `android.R.id.content` **不设任何矩形内边距**，纯黑背景一直铺到表盘物理边缘。
+背景与瀑布流是满屏的，避让圆弧的责任交给每个控件自己。
 
-<br>
+### 2. 沿内壁圆弧贴边的按钮
 
-[![Star History Chart](https://star-history.dera.page/svg?repos=CeuiLiSA/Pixiv-Shaft&type=Date)](https://star-history.dera.page/#CeuiLiSA/Pixiv-Shaft&type=Date)
+圆屏上「贴角」不只是难看，而是**点不到**：3 点钟位置的悬浮按钮有一半落在物理屏幕之外，
+触摸事件根本不会命中；顶栏右上角的「更多」同理。
 
-## 💗 Support the Project
+`ceui.pixiv.wearos.CircularArcEdgeLayout` 用极坐标摆按钮：
 
-Shaft is free and open-source, built and maintained in spare time. If it has been
-useful to you, you can support continued development on **Afdian (爱发电)**:
+```
+orbit    = R - 半个按钮 - 6dp
+centerX  = R + orbit * cos(θ)
+centerY  = R + orbit * sin(θ)      // 3 点钟 = 0°，6 点钟 = 90°，12 点钟 = 270°
+```
 
-<div align="center">
+按钮外缘因此恰好贴着内壁、不切角，中央整块留给插画：
 
-### 💗 [afdian.com/a/pixshaft](https://afdian.com/a/pixshaft)
+| 位置 | 角度 | 功能 |
+|---|---|---|
+| 顶弧 | 235° | 搜索 |
+| 顶弧 | 270° | 以图搜图 |
+| 顶弧 | 305° | 抽屉 / 更多 |
+| 底弧 | 126° | 推荐 |
+| 底弧 | 102° | 排行榜 |
+| 底弧 | 78° | 搜索 |
+| 底弧 | 54° | 我的 |
 
-[<img src="https://img.shields.io/badge/爱发电-支持_Shaft-946ce6?style=for-the-badge" alt="Support Shaft on Afdian">](https://afdian.com/a/pixshaft)
+按钮视觉直径 38dp（半透明磨砂圆底 `#B3181818` + 1dp 描边 `#33FFFFFF`），
+**触控热区 46dp × 46dp**，满足 Wear OS 44dp 最小可点击面积。
 
-</div>
+### 3. 缩放与列表留白
 
-Sponsorship is entirely optional — every feature of Shaft is, and will stay, free for
-everyone. Starring the repo, reporting bugs, and sending pull requests help just as much.
+- `BaseActivity.attachBaseContext` 把 `densityDpi` 压到 **0.72**、`fontScale` 压到 **0.85**：
+  手表上按手机密度渲染，一屏只放得下两个按钮；压过头又会点不中，0.72 是实测的平衡点。
+- 所有列表 `clipToPadding = false` + 上下各 **52dp** padding：内容可以滚进这块区域（视觉上仍然满屏），
+  但首尾卡片会停在屏幕中央的安全区里，能看也能点。
+- 列表与表冠：`RecyclerView.requestFocus()`，旋转表圈/表冠直接驱动滚动。
 
-## 📄 License
+## 代码级裁剪清单
 
-Pixiv-Shaft is licensed under the [GNU General Public License, version 2](./LICENSE).
+被裁剪的模块**没有删类**，而是在入口方法里读 `ceui.pixiv.wearos.WearOsConfig` 的常量并立刻返回空。
+这样上游同步时能正常 merge，调用方也拿得到「空 / 失败」态去走自己的空态分支。
 
-The Telegram Android `SpoilerEffect2` renderer and shaders are derived from the official Telegram Android source; see [third-party notices](./THIRD_PARTY_NOTICES.md).
+| 模块 | 处理 | 入口 |
+|---|---|---|
+| AI 超分 / 抠图 | `NcnnUpscaler.upscale` / `BackgroundRemover.removeBackground` → `null` | 详情页菜单已移除 |
+| 漫画翻译 / 漫画 OCR | `ComicTextDetector` / `MangaOcrRecognizer` 重写为纯 stub；`MangaBatchTranslateCenter.start` → false | 设置页 AI 分类已移除 |
+| 小说 AI 翻译 | `AiTranslator.translate/translateBatch` → 原样返回 | — |
+| RIFE 补帧 | `isAvailable` → false，`interpolate` → null | 动图菜单已移除 |
+| 小说 / 漫画 | 抽屉、发现页大卡、我的页、设置项入口全删 | — |
+| 特辑 / FANBOX / pixiv comic | 同上，`PivisionRailFeedFragment` 不再创建 | — |
+| 动图 / 下载器 / Aria2 | `IllustDownload` 各下载入口、`QueueDownloadManager.start`、`Aria2Dispatcher.shouldDispatch`、`UgoiraEngine` 导出 → 空 | 详情页不显示下载与播放 |
+| 扫码换机 / 评论区 | `DeviceTransfer.send/receive` 不开 socket；评论加载/发送/删除置空 | 相关按钮已隐藏 |
+| 小组件 / 前台服务 | Manifest 删 4 个 widget `<receiver>`、`NovelTtsService`、`FOREGROUND_SERVICE*` | — |
+| 自动更新 / 统计上报 | `shouldAutoCheck()` → false；Firebase 采集关闭；EventReporter / 遥测 / 在线上报不启动 | — |
 
----
+依赖层面的实际减重：移除 `onnxruntime-android-shaft`、`ncnn-android-shaft` 与 `assets/models`（约 5.9 MB 权重）。
+`MMKV` 由 2.2.3 **降到 1.3.9** —— 2.x 只发 64 位，而 32 位手表需要 `armeabi-v7a/libmmkv.so`。
 
-<div align="center">
+## 低功耗 / 低内存
 
-<a href="https://github.com/CeuiLiSA/Pixiv-Shaft/releases/latest">
-  <img src="snap/pixshaft/cta-en.svg" alt="Start browsing Pixiv now — Google Play or GitHub Releases" width="100%">
-</a>
+- 图片一律取 `imageUrls.medium`（原图入口整体降级），Wi-Fi 吞吐降到原来的几分之一
+- Glide：`DecodeFormat.PREFER_RGB_565`（位图内存减半）+ 16 MB 内存缓存 / 位图池上限
+- 全局 `MODE_NIGHT_YES`：AMOLED 上黑像素不发光，这一条比任何动画裁剪都省电
+- 关掉启动期的自动检查更新、统计上报与后台队列消费循环
 
-<br><br>
+## 与上游的关系
 
-**If you find Shaft useful, consider giving it a star!**
+- 基分支：`CeuiLiSA/Pixiv-Shaft` 的 `classic`，版本线 4.9.11
+- 本分支只做增量修改，不回推上游；`main` / `master` / `classic` 保持干净
+- 同步上游：`git fetch upstream && git merge upstream/classic`，冲突点集中在
+  `BaseActivity`、`MainActivity`、`glide`/`manifest` 与 `ui/detail`（都是本分支刻意改写过的地方）
 
-[![Star this repo](https://img.shields.io/badge/-Star%20this%20repo-f5c842?style=for-the-badge&logo=github&logoColor=black)](https://github.com/CeuiLiSA/Pixiv-Shaft)
-&nbsp;
-[![Sponsor on Afdian](https://img.shields.io/badge/-Sponsor%20on%20爱发电-946ce6?style=for-the-badge)](https://afdian.com/a/pixshaft)
+## 已知限制
 
-<sub>The README assets (hero, chips, framed screenshots) are generated by <a href="./scripts/build_readme_assets.py"><code>scripts/build_readme_assets.py</code></a> from the real-device screenshots in <code>snap/pixshaft/screens</code>.</sub>
+- 详情页的「详细操作」仍走原 V3 页面结构，只是隐藏了贴边的悬浮胶囊；弧线上的收藏/更多按钮还在收尾
+- 弹窗（Dialog/BottomSheet）尚未统一按 14% 屏宽内缩，个别长文案在圆屏边缘可能被裁
+- 固定签名证书由维护者本地生成并托管在 Repository Secrets，轮换时需要重新发布一次「需卸载」的过渡包
 
-Made with love for the Pixiv community
+## 致谢与许可
 
-</div>
+上游作者 [CeuiLiSA](https://github.com/CeuiLiSA) 与本项目所有贡献者。
+本项目沿用上游的 [LICENSE](./LICENSE)；Pixiv 相关商标与内容版权归 pixiv Inc. 所有。
+本仓库是第三方客户端，与 pixiv Inc. 无隶属关系。
