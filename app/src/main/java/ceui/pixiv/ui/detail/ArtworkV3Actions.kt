@@ -125,7 +125,7 @@ internal class ArtworkV3Actions(
         try {
             val root = fragment.requireView() as? android.view.ViewGroup ?: return
             if (root.findViewWithTag<android.view.View>("wearos_arc_actions") != null) return
-            val arc = ceui.pixiv.wearos.CircularRingSectorView(fragment.requireContext())
+            val arc = ceui.pixiv.wearos.AnnularSectorRingView(fragment.requireContext())
             arc.tag = "wearos_arc_actions"
             root.addView(
                 arc,

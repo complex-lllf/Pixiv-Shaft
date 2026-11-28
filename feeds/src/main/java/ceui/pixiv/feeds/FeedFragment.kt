@@ -443,7 +443,7 @@ abstract class FeedFragment(
     protected fun applyWatchListInsets(listView: RecyclerView) {
         val density = resources.displayMetrics.density
         listView.clipToPadding = false
-        listView.setPadding(0, Math.round(46f * density), 0, Math.round(46f * density))
+        listView.setPadding(0, Math.round(38f * density), 0, Math.round(38f * density))
         listView.isFocusable = true
         listView.isFocusableInTouchMode = true
         listView.requestFocus()
