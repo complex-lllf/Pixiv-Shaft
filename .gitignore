@@ -25,3 +25,6 @@ ncnn.zip
 *.keystore
 keystore.properties
 app/wearos_fixed.jks
+
+# 本地下载的 CI 产物
+build-out/

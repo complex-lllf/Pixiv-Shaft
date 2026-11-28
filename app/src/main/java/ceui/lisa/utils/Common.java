@@ -172,7 +172,7 @@ public class Common {
     }
 
     /**
-     * 统一提示出口：走自绘浮层 [ceui.pixiv.wearos.WatchToast]。
+     * 统一提示出口：丢给 Compose 顶层的提示浮层（ceui.pixiv.wearos.ui.WatchToastBus）。
      *
      * <p>Wear OS 上 android.widget.Toast.show() 会抛 setView must have been called
      * （系统 Wear Toast 是通知式样式，makeText 造出来的实例没有 view），
@@ -181,8 +181,7 @@ public class Common {
      */
     private static void safeToast(Object text, boolean isLong) {
         try {
-            ceui.pixiv.wearos.WatchToast.INSTANCE.show(
-                    ceui.lisa.activities.Shaft.getContext(), String.valueOf(text), isLong);
+            ceui.pixiv.wearos.ui.WatchToastBus.show(String.valueOf(text));
         } catch (Throwable t) {
             Log.w("Common", "toast failed: " + t);
         }

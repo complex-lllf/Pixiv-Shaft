@@ -4,7 +4,7 @@ import android.app.Application;
 import android.content.Context;
 
 import ceui.lisa.activities.Shaft;
-import ceui.pixiv.wearos.WatchToast;
+import ceui.pixiv.wearos.ui.WatchToastBus;
 
 /**
  * `com.hjq.toast.Toaster` 的**同名替换实现**（Wear OS 分支）。
@@ -16,7 +16,7 @@ import ceui.pixiv.wearos.WatchToast;
  *
  * <p>与其把全仓 153 个 `Toaster.show*` 调用点逐个改成别的 API（改动面大、以后合并上游还要再改一遍），
  * 不如**保留这个公开类名与方法签名**，内部整体改成自绘浮层
- * （[WatchToast]）。这样：
+ * （[WatchToastBus]，由 Compose 顶层浮层渲染）。这样：
  * <ul>
  *   <li>153 个调用点一行都不用改，`import com.hjq.toast.Toaster` 继续有效；</li>
  *   <li>真正的 toaster 库已经从 `app/build.gradle` 移除，不再有任何 `android.widget.Toast` 调用；</li>
@@ -38,54 +38,54 @@ public final class Toaster {
     public static void init(Application application, Object style) {
     }
 
-    /** 兼容原库的悬浮位置设置；本实现固定贴底居中，见 WatchToast。 */
+    /** 兼容原库的悬浮位置设置；本实现固定贴底居中，见 WatchToastHost。 */
     public static void setGravity(int gravity, int xOffset, int yOffset) {
     }
 
     public static void cancel() {
-        WatchToast.INSTANCE.cancel();
+        WatchToastBus.clear();
     }
 
     // ── show ────────────────────────────────────────────────────────────
 
     public static void show(CharSequence text) {
-        WatchToast.INSTANCE.show(context(), text, false);
+        WatchToastBus.show(text);
     }
 
     public static void show(int resId) {
-        WatchToast.INSTANCE.show(context(), resolve(resId), false);
+        WatchToastBus.show(resolve(resId));
     }
 
     public static <T> void show(T text) {
-        WatchToast.INSTANCE.show(context(), stringify(text), false);
+        WatchToastBus.show(stringify(text));
     }
 
     // ── showShort ───────────────────────────────────────────────────────
 
     public static void showShort(CharSequence text) {
-        WatchToast.INSTANCE.show(context(), text, false);
+        WatchToastBus.show(text);
     }
 
     public static void showShort(int resId) {
-        WatchToast.INSTANCE.show(context(), resolve(resId), false);
+        WatchToastBus.show(resolve(resId));
     }
 
     public static <T> void showShort(T text) {
-        WatchToast.INSTANCE.show(context(), stringify(text), false);
+        WatchToastBus.show(stringify(text));
     }
 
     // ── showLong ────────────────────────────────────────────────────────
 
     public static void showLong(CharSequence text) {
-        WatchToast.INSTANCE.show(context(), text, true);
+        WatchToastBus.show(text);
     }
 
     public static void showLong(int resId) {
-        WatchToast.INSTANCE.show(context(), resolve(resId), true);
+        WatchToastBus.show(resolve(resId));
     }
 
     public static <T> void showLong(T text) {
-        WatchToast.INSTANCE.show(context(), stringify(text), true);
+        WatchToastBus.show(stringify(text));
     }
 
     // ── 内部 ────────────────────────────────────────────────────────────

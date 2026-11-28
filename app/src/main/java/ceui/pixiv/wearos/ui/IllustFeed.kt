@@ -1,0 +1,187 @@
+package ceui.pixiv.wearos.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
+import androidx.wear.compose.foundation.lazy.ScalingLazyListScope
+import androidx.wear.compose.foundation.lazy.ScalingLazyListState
+import androidx.wear.compose.foundation.lazy.items
+import androidx.wear.compose.material3.Card
+import androidx.wear.compose.material3.CardDefaults
+import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.Text
+import ceui.lisa.utils.GlideUtil
+import ceui.loxia.User
+import ceui.pixiv.api.model.Illust
+import ceui.pixiv.wearos.WatchPrefs
+
+/**
+ * 影响列表渲染的运行时开关。
+ *
+ * <p>真值存在 [WatchPrefs]（MMKV），这里是它的 Compose 镜像：设置页改这里，所有列表当帧刷新，
+ * 不用每个卡片各自去读一次磁盘。
+ */
+object WatchUiFlags {
+    var useLargeThumb by mutableStateOf(WatchPrefs.useLargeThumbnail)
+    var hideR18 by mutableStateOf(WatchPrefs.hideR18)
+}
+
+/** 带分页的作品流状态。 */
+class IllustFeedState {
+    var items by mutableStateOf<List<Illust>>(emptyList())
+    var nextUrl by mutableStateOf<String?>(null)
+    var loading by mutableStateOf(false)
+    var loadingMore by mutableStateOf(false)
+    var error by mutableStateOf<String?>(null)
+    var finished by mutableStateOf(false)
+    var loadedOnce by mutableStateOf(false)
+
+    /** 列表真正渲染的那份（R-18 过滤只影响显示，不影响分页游标）。 */
+    val visibleItems: List<Illust>
+        get() = if (WatchUiFlags.hideR18) items.filter { !it.isR18File() } else items
+
+    fun reset() {
+        items = emptyList()
+        nextUrl = null
+        error = null
+        finished = false
+        loading = false
+        loadingMore = false
+        loadedOnce = false
+    }
+
+    fun append(page: List<Illust>, next: String?) {
+        items = (items + page).distinctBy { it.id }
+        nextUrl = next?.takeIf { it.isNotBlank() }
+        finished = nextUrl == null
+        loadedOnce = true
+    }
+}
+
+/** 在 `ScalingLazyColumn` 里铺开一屏作品流（含表头 / 状态 / 底部）。 */
+fun ScalingLazyListScope.illustFeed(
+    state: IllustFeedState,
+    onOpenDetail: (Illust) -> Unit,
+    header: (@Composable () -> Unit)? = null,
+    footer: (@Composable () -> Unit)? = null,
+) {
+    if (header != null) {
+        item { Box(modifier = Modifier.fillMaxWidth()) { header() } }
+    }
+    if (state.loading && !state.loadedOnce) {
+        item { StatusText("加载中…") }
+    }
+    state.error?.let { message ->
+        item { StatusText(message) }
+    }
+    if (state.loadedOnce && state.visibleItems.isEmpty() && state.error == null) {
+        item { StatusText("这里什么都没有") }
+    }
+
+    items(state.visibleItems, key = { it.id }) { illust ->
+        IllustCard(illust = illust, onClick = { onOpenDetail(illust) })
+    }
+
+    if (state.loadingMore) {
+        item { StatusText("加载中…") }
+    }
+    if (footer != null) {
+        item { Box(modifier = Modifier.fillMaxWidth()) { footer() } }
+    }
+}
+
+/** 滚到倒数第二条时自动翻页（幂等由调用方自己 guard）。 */
+@Composable
+fun PagingEffect(
+    listState: ScalingLazyListState,
+    state: IllustFeedState,
+    onLoadMore: () -> Unit,
+) {
+    val lastVisible by remember(listState) {
+        derivedStateOf { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
+    }
+    LaunchedEffect(lastVisible, state.items.size, state.nextUrl) {
+        if (lastVisible >= 0 && lastVisible >= state.visibleItems.size - 2) {
+            onLoadMore()
+        }
+    }
+}
+
+/** 画师 / 用户列表条目：圆形头像 + 昵称，官方 [Card]。 */
+@Composable
+fun WatchUserCard(
+    user: User,
+    subtitle: String? = null,
+    onClick: () -> Unit,
+) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Start,
+        ) {
+            WatchImage(
+                model = GlideUtil.getHead(user),
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape),
+            )
+            Text(
+                text = user.name.orEmpty(),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 10.dp),
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyExtraSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+        }
+    }
+}
+
+/** 空列表占位：一句话 + 一个可选动作。 */
+@Composable
+fun EmptyHint(text: String) {
+    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** 让 `remember` 的 state 在页面间复用时不被 Compose 回收。 */
+@Composable
+fun rememberFeedState(): IllustFeedState = remember { IllustFeedState() }

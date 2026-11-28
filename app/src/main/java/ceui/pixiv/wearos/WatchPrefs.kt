@@ -1,0 +1,62 @@
+package ceui.pixiv.wearos
+
+import ceui.lisa.utils.GlideUtil
+import ceui.pixiv.api.model.Illust
+import com.tencent.mmkv.MMKV
+
+/**
+ * 手表端自己的偏好存储（MMKV，跟会话用同一个库）。
+ *
+ * <p>只放**手表 UI 自己的**开关，不碰手机端 `Settings` 那套 SharedPreferences schema：
+ * 那边字段多、带版本迁移，手表端加字段只会让两套配置互相踩。
+ */
+object WatchPrefs {
+
+    private const val KEY_THUMB_LARGE = "watch_thumb_large"
+    private const val KEY_HIDE_R18 = "watch_hide_r18"
+    private const val KEY_SEARCH_HISTORY = "watch_search_history"
+    private const val MAX_HISTORY = 8
+
+    private val store: MMKV get() = MMKV.defaultMMKV()
+
+    /** 列表缩略图用 large 而不是 medium（流量换清晰度） */
+    var useLargeThumbnail: Boolean
+        get() = runCatching { store.decodeBool(KEY_THUMB_LARGE, false) }.getOrDefault(false)
+        set(value) {
+            runCatching { store.encode(KEY_THUMB_LARGE, value) }
+        }
+
+    /** 列表里隐藏 R-18 作品（客户端过滤，服务端给什么就过滤什么） */
+    var hideR18: Boolean
+        get() = runCatching { store.decodeBool(KEY_HIDE_R18, true) }.getOrDefault(true)
+        set(value) {
+            runCatching { store.encode(KEY_HIDE_R18, value) }
+        }
+
+    fun searchHistory(): List<String> =
+        runCatching { store.decodeString(KEY_SEARCH_HISTORY, "") }
+            .getOrNull()
+            .orEmpty()
+            .split('\n')
+            .filter { it.isNotBlank() }
+
+    fun rememberSearch(word: String) {
+        val trimmed = word.trim()
+        if (trimmed.isEmpty()) {
+            return
+        }
+        val next = (listOf(trimmed) + searchHistory().filter { it != trimmed }).take(MAX_HISTORY)
+        runCatching { store.encode(KEY_SEARCH_HISTORY, next.joinToString("\n")) }
+    }
+
+    fun clearSearchHistory() {
+        runCatching { store.encode(KEY_SEARCH_HISTORY, "") }
+    }
+
+    /** 列表卡片 / 看图页取图地址：按画质偏好选 medium / large。 */
+    fun thumbUrl(illust: Illust): Any =
+        if (useLargeThumbnail) GlideUtil.getLargeImage(illust, 0) else GlideUtil.getMediumImg(illust)
+
+    /** 是否应该把这条作品从列表里过滤掉（目前只有 R-18 一条规则）。 */
+    fun shouldHide(illust: Illust): Boolean = hideR18 && illust.isR18File()
+}

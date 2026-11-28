@@ -1,6 +1,7 @@
 package ceui.pixiv.wearos.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,8 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
@@ -23,10 +22,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.AppScaffold
+import androidx.wear.compose.material3.Card
+import androidx.wear.compose.material3.CardDefaults
+import androidx.wear.compose.material3.CompactButton
 import androidx.wear.compose.material3.FilledTonalIconButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.IconButtonDefaults
@@ -38,28 +41,39 @@ import ceui.pixiv.actions.PixivActions
 import ceui.pixiv.api.model.Illust
 
 /**
- * 作品详情 —— 全屏图 + 底部官方 [FilledTonalIconButton] 操作区。
+ * 作品详情：整块封面 + 底部信息与操作。
  *
- * <p>多图用 foundation 的 [HorizontalPager] 左右翻页（手表上左右滑就是翻页），
- * 图片仍然走 Glide（带 pixiv 的 Referer 头）。
+ * <p>点封面进全屏看图页；点画师名进画师主页；点标签直接带着这个词条去搜索页；
+ * 有多图和系列时在封面上挂 `1 / N` 胶囊。
  */
 @Composable
 fun DetailScreen(
     illust: Illust,
     onBack: () -> Unit,
+    onOpenViewer: () -> Unit,
+    onOpenArtist: (Long) -> Unit,
+    onOpenTag: (String) -> Unit,
+    onOpenRelated: () -> Unit,
+    onOpenSeries: (Long) -> Unit,
 ) {
-    val pages = remember(illust.id) {
-        val count = if (illust.page_count > 0) illust.page_count else 1
-        (0 until count).map { index -> GlideUtil.getLargeImage(illust, index) }
-    }
     var bookmarked by remember(illust.id) { mutableStateOf(illust.isBookmarked) }
     var followed by remember(illust.id) { mutableStateOf(illust.user?.is_followed == true) }
-    val pagerState = rememberPagerState(pageCount = { pages.size })
+    val pageCount = if (illust.page_count > 0) illust.page_count else 1
+    val tags = remember(illust.id) { illust.tags?.mapNotNull { it?.name }?.take(2).orEmpty() }
 
     AppScaffold {
         Box(modifier = Modifier.fillMaxSize()) {
-            HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { index ->
-                GlideImage(model = pages[index], modifier = Modifier.fillMaxSize())
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable(onClick = onOpenViewer),
+            ) {
+                WatchImage(
+                    model = GlideUtil.getLargeImage(illust, 0),
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                    targetSize = 1024,
+                )
             }
 
             Box(
@@ -67,19 +81,37 @@ fun DetailScreen(
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            0f to Color.Black.copy(alpha = 0.55f),
-                            0.4f to Color.Transparent,
-                            0.65f to Color.Transparent,
-                            1f to Color.Black.copy(alpha = 0.88f),
+                            0f to Color.Black.copy(alpha = 0.45f),
+                            0.35f to Color.Transparent,
+                            0.55f to Color.Transparent,
+                            1f to Color.Black.copy(alpha = 0.92f),
                         ),
                     ),
             )
+
+            if (pageCount > 1) {
+                Card(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 34.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ),
+                ) {
+                    Text(
+                        text = "1 / $pageCount",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
+                    )
+                }
+            }
 
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(start = 20.dp, end = 20.dp, bottom = 18.dp),
+                    .padding(start = 18.dp, end = 18.dp, bottom = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
@@ -91,15 +123,40 @@ fun DetailScreen(
                     textAlign = TextAlign.Center,
                 )
                 Text(
-                    text = illust.user?.name.orEmpty() + " · " + pages.size + "P",
+                    text = illust.user?.name.orEmpty() +
+                        " · " + pageCount + "P",
                     style = MaterialTheme.typography.bodyExtraSmall,
-                    color = Color.White.copy(alpha = 0.75f),
+                    color = Color.White.copy(alpha = 0.8f),
                     maxLines = 1,
-                    modifier = Modifier.padding(top = 2.dp),
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .padding(top = 2.dp)
+                        .clickable {
+                            val id = illust.user?.id ?: 0L
+                            if (id > 0L) {
+                                onOpenArtist(id)
+                            }
+                        },
                 )
 
+                if (tags.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        tags.forEach { tag ->
+                            CompactButton(
+                                onClick = { onOpenTag(tag) },
+                                label = {
+                                    Text(text = "#$tag", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                },
+                            )
+                        }
+                    }
+                }
+
                 Row(
-                    modifier = Modifier.padding(top = 8.dp),
+                    modifier = Modifier.padding(top = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -107,9 +164,8 @@ fun DetailScreen(
                         onClick = {
                             val next = !bookmarked
                             bookmarked = next
-                            runCatching {
-                                PixivActions.setIllustBookmark(illust, next)
-                            }.onFailure { bookmarked = !next }
+                            runCatching { PixivActions.setIllustBookmark(illust, next) }
+                                .onFailure { bookmarked = !next }
                         },
                         colors = if (bookmarked) {
                             IconButtonDefaults.filledIconButtonColors()
@@ -142,6 +198,20 @@ fun DetailScreen(
 
                     FilledTonalIconButton(onClick = onBack) {
                         Icon(Icons.Filled.Close, contentDescription = "返回")
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    CompactButton(onClick = onOpenRelated, label = { Text("相关") })
+                    val seriesId = illust.series?.id ?: 0L
+                    if (seriesId > 0L) {
+                        CompactButton(
+                            onClick = { onOpenSeries(seriesId) },
+                            label = { Text("系列") },
+                        )
                     }
                 }
             }

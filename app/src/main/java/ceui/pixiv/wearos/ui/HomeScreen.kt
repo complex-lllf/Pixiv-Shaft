@@ -1,29 +1,33 @@
 package ceui.pixiv.wearos.ui
 
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.ThumbUp
-import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
-import androidx.wear.compose.foundation.lazy.items
-import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
+import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
+import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.AppScaffold
-import androidx.wear.compose.material3.ButtonGroup
+import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.CompactButton
+import androidx.wear.compose.material3.EdgeButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
@@ -33,6 +37,7 @@ import ceui.pixiv.api.Client
 import ceui.pixiv.api.model.Illust
 import ceui.pixiv.session.SessionManager
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 /** 首页的四个作品来源。 */
 enum class FeedSource(val label: String, val icon: ImageVector) {
@@ -42,104 +47,187 @@ enum class FeedSource(val label: String, val icon: ImageVector) {
     BOOKMARK("收藏", Icons.Filled.Favorite),
 }
 
-/**
- * 首页的状态提到 `WatchApp` 里持有，切到「来源」页再回来时列表不会被重新拉一遍。
- */
+/** 首页状态提到 `WatchApp` 里持有，来回切页面时列表不会被重新拉一遍。 */
 class HomeState {
     var source by mutableStateOf(FeedSource.RECOMMEND)
-    var items by mutableStateOf<List<Illust>>(emptyList())
-    var loading by mutableStateOf(false)
-    var error by mutableStateOf<String?>(null)
+    val feed = IllustFeedState()
 }
 
 /**
- * 首页 · 官方 Wear M3 `AppScaffold` + `ScreenScaffold` + `TransformingLazyColumn`。
+ * 首页 · Wear M3 `AppScaffold` + `ScreenScaffold` + `ScalingLazyColumn`。
  *
- * <p>圆表适配全部交给 `TransformingLazyColumn`：条目滚到上下边缘时自动按弧线缩放淡出，
- * 旋转表冠/表圈由 `rotaryScrollableBehavior` 原生接管，没有任何自绘弧线。
+ * <p>`ScalingLazyColumn` 会在条目靠近表盘上下圆弧时自动等比缩小并淡出，右侧的弧形
+ * `ScrollIndicator` 由 `ScreenScaffold` 默认提供；底部贴弧 `EdgeButton` 是这块表上最顺手的
+ * 主操作位。顶部来源栏内收 24dp，按钮只用 `CompactButton`，不会顶到左右圆角。
  */
 @Composable
 fun HomeScreen(
     state: HomeState,
-    onOpenSource: () -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenProfile: () -> Unit,
     onOpenDetail: (Illust) -> Unit,
 ) {
-    val listState = rememberTransformingLazyColumnState()
+    val listState = rememberScalingLazyListState()
+    val scope = rememberCoroutineScope()
+    val feed = state.feed
+
+    val refresh: () -> Unit = { scope.launch { loadFeed(feed, state.source, reset = true) } }
+    val loadMore: () -> Unit = { scope.launch { loadFeed(feed, state.source, reset = false) } }
 
     LaunchedEffect(state.source) {
-        state.loading = true
-        state.error = null
-        try {
-            val list = fetchFeed(state.source)
-            state.items = list
-            if (list.isEmpty()) {
-                state.error = "这里什么都没有"
-            }
-        } catch (t: Throwable) {
-            if (t is CancellationException) throw t
-            state.error = "加载失败：" + (t.message ?: t.javaClass.simpleName)
-        }
-        state.loading = false
+        feed.reset()
+        loadFeed(feed, state.source, reset = true)
     }
 
+    PagingEffect(listState = listState, state = feed, onLoadMore = loadMore)
+
     AppScaffold {
-        ScreenScaffold(scrollState = listState, edgeButton = {}) { contentPadding ->
-            TransformingLazyColumn(
+        ScreenScaffold(
+            scrollState = listState,
+            edgeButton = {
+                EdgeButton(onClick = onOpenSearch) {
+                    Text("搜索")
+                }
+            },
+        ) { padding ->
+            ScalingLazyColumn(
                 state = listState,
-                contentPadding = contentPadding,
+                contentPadding = padding,
             ) {
-                item {
-                    ButtonGroup(modifier = Modifier.fillMaxWidth()) {
-                        CompactButton(
-                            onClick = onOpenSource,
-                            icon = { Icon(state.source.icon, contentDescription = null) },
-                        ) {
-                            Text(text = state.source.label, maxLines = 1)
-                        }
-                        CompactButton(
-                            onClick = onOpenSearch,
-                            icon = { Icon(Icons.Filled.Search, contentDescription = "搜索") },
+                illustFeed(
+                    state = feed,
+                    onOpenDetail = onOpenDetail,
+                    header = {
+                        SourceHeader(
+                            current = state.source,
+                            onPick = { picked -> state.source = picked },
+                            onRefresh = refresh,
+                            onProfile = onOpenProfile,
                         )
-                    }
-                }
-
-                if (state.loading) {
-                    item { StatusText("加载中…") }
-                }
-                state.error?.let { message ->
-                    item {
-                        Text(
-                            text = message,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
+                    },
+                    footer = {
+                        Row(
                             modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
-
-                items(state.items, key = { it.id }) { illust ->
-                    IllustCard(illust = illust, onClick = { onOpenDetail(illust) })
-                }
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            if (!feed.finished) {
+                                CompactButton(onClick = loadMore, label = { Text("加载更多") })
+                            }
+                            CompactButton(
+                                onClick = refresh,
+                                icon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
+                                label = { Text("刷新") },
+                            )
+                        }
+                    },
+                )
             }
         }
     }
 }
 
-/** 拉取一个来源的作品；网络链路（token 刷新 / 代理 / SNI）全部沿用既有 `Client.appApi`。 */
-private suspend fun fetchFeed(source: FeedSource): List<Illust> = when (source) {
+@Composable
+private fun SourceHeader(
+    current: FeedSource,
+    onPick: (FeedSource) -> Unit,
+    onRefresh: () -> Unit,
+    onProfile: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = current.label,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(
+            modifier = Modifier.padding(top = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FeedSource.entries.forEach { source ->
+                CompactButton(
+                    onClick = { onPick(source) },
+                    icon = { Icon(source.icon, contentDescription = source.label) },
+                    colors = if (source == current) {
+                        ButtonDefaults.filledTonalButtonColors()
+                    } else {
+                        ButtonDefaults.buttonColors()
+                    },
+                )
+            }
+            CompactButton(
+                onClick = onRefresh,
+                icon = { Icon(Icons.Filled.Refresh, contentDescription = "刷新") },
+            )
+            CompactButton(
+                onClick = onProfile,
+                icon = { Icon(Icons.Filled.AccountCircle, contentDescription = "我的") },
+            )
+        }
+    }
+}
+
+/** 拉一页数据：`reset` 为真从头拉，否则用游标翻页。 */
+internal suspend fun loadFeed(
+    feed: IllustFeedState,
+    source: FeedSource,
+    reset: Boolean,
+) {
+    if (reset) {
+        feed.loading = true
+        feed.error = null
+    } else {
+        if (feed.loadingMore || feed.finished) {
+            return
+        }
+        feed.loadingMore = true
+    }
+    try {
+        val page = if (reset) fetchFirstPage(source) else fetchNextPage(feed.nextUrl)
+        feed.append(page.first, page.second)
+    } catch (t: Throwable) {
+        if (t is CancellationException) throw t
+        feed.error = "加载失败：" + (t.message ?: t.javaClass.simpleName)
+    } finally {
+        feed.loading = false
+        feed.loadingMore = false
+    }
+}
+
+private suspend fun fetchFirstPage(source: FeedSource): Pair<List<Illust>, String?> = when (source) {
     FeedSource.RECOMMEND -> {
         val home = Client.appApi.getRecommendedWorksWithRanking("illust")
-        (home.ranking_illusts + home.illusts).distinctBy { it.id }
+        (home.ranking_illusts + home.illusts) to home.next_url
     }
 
-    FeedSource.RANK -> Client.appApi.getRankingIllusts("day").illusts.distinctBy { it.id }
+    FeedSource.RANK -> {
+        val page = Client.appApi.getRankingIllusts("day")
+        page.illusts to page.next_url
+    }
 
-    FeedSource.FOLLOW -> Client.appApi.getFollowingIllusts(Params.TYPE_ALL).illusts.distinctBy { it.id }
+    FeedSource.FOLLOW -> {
+        val page = Client.appApi.getFollowingIllusts(Params.TYPE_ALL)
+        page.illusts to page.next_url
+    }
 
-    FeedSource.BOOKMARK -> Client.appApi.getUserBookmarkedIllusts(
-        SessionManager.loggedInUid,
-        Params.TYPE_PUBLIC,
-    ).illusts.distinctBy { it.id }
+    FeedSource.BOOKMARK -> {
+        val page = Client.appApi.getUserBookmarkedIllusts(
+            SessionManager.loggedInUid,
+            Params.TYPE_PUBLIC,
+        )
+        page.illusts to page.next_url
+    }
+}
+
+internal suspend fun fetchNextPage(nextUrl: String?): Pair<List<Illust>, String?> {
+    if (nextUrl.isNullOrBlank()) {
+        return emptyList<Illust>() to null
+    }
+    val page = Client.appApi.getNextIllust(nextUrl)
+    return page.illusts.orEmpty() to page.next_url
 }
