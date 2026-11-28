@@ -2,19 +2,24 @@
 <!--
   Wear OS 登录页。
 
-  针对圆屏做了三件事：
+  针对圆屏做了四件事：
   1. 整页包进 ScrollView：表盘竖直方向只有 ~1.4 英寸，480px 高放不下「Token 输入 + 两个大按钮 +
      条款勾选」，硬塞就会被圆弧切掉底部；可滚动后任何机型都能触达全部控件。
-  2. 内容区左右 36dp、上下 40dp padding：圆的内接矩形在这个比例下刚好容下整宽控件，
-     输入框与按钮完整落在圆心区域，不会被圆弧边缘吃掉首尾字。
+  2. 内容区左右 36dp、上下 40dp padding：控件完整落在圆心区域，不会被圆弧边缘吃掉首尾字。
   3. Refresh Token 输入框 + 「Token 登录」按钮提到最上面当首选：手表上走浏览器 OAuth
      （选浏览器 → 登录 → 回跳）几乎不可用，粘贴一个 refresh_token 是唯一现实的登录方式。
+  4. ScrollView 自己 clipToPadding=false + 底部 72dp 内边距：这是「协议勾选不被挡住」的关键。
+     内容区那 40dp padding 在最后一个控件之后就结束了，剩下的高度全被底部的弧吃掉；
+     把留白下移到 ScrollView 的 padding（可见区域仍然铺满、可以滚进这块区域），
+     最后一行才滚得出来、停得住。
 -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:clipToPadding="false"
     android:fillViewport="true"
+    android:paddingBottom="72dp"
     android:scrollbars="none">
 
     <LinearLayout
@@ -114,7 +119,11 @@
         <LinearLayout
             android:id="@+id/checkbox_one"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="16dp"
+            android:gravity="center_vertical"
+            android:minHeight="44dp">
 
             <FrameLayout
                 android:layout_width="36dp"
