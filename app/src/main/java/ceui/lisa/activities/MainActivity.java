@@ -493,7 +493,7 @@ public class MainActivity extends BaseActivity<ActivityCoverBinding>
     }
 
     /** 表盘内壁圆弧按钮层（见 installWatchArcUi）。 */
-    private ceui.pixiv.wearos.CircularRingSectorView watchArc = null;
+    private ceui.pixiv.wearos.AnnularSectorRingView watchArc = null;
 
     /**
      * Wear OS：把「矩形底栏 + 顶栏右上角图标」换成沿表盘内壁圆弧排列的圆形按钮。
@@ -521,8 +521,8 @@ public class MainActivity extends BaseActivity<ActivityCoverBinding>
                 toolbar.setVisibility(View.GONE);
             }
 
-            final ceui.pixiv.wearos.CircularRingSectorView arc =
-                    new ceui.pixiv.wearos.CircularRingSectorView(this);
+            final ceui.pixiv.wearos.AnnularSectorRingView arc =
+                    new ceui.pixiv.wearos.AnnularSectorRingView(this);
             baseBind.drawerLayout.addView(
                     arc,
                     new android.widget.FrameLayout.LayoutParams(
