@@ -334,7 +334,8 @@ public class Common {
 
     public static void restart() {
         Intent intent = new Intent();
-        String realActivityClassName = MainActivity.class.getName();
+        // Wear OS：重启后回到新的 Material 3 主界面（旧 MainActivity 已不再持有 LAUNCHER）。
+        String realActivityClassName = ceui.pixiv.wearos.WatchMainActivity.class.getName();
         intent.setComponent(new ComponentName(Utils.getApp(), realActivityClassName));
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         Utils.getApp().startActivity(intent);
