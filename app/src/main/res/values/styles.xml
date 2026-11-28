@@ -10,20 +10,17 @@
         否则不会编译报错、只会某个页面在某个模式下颜色不对。下面按「保住」和「有意放手」
         两组分开写，每条都注明它原来是什么。
     -->
-    <!-- Wear OS 主界面主题：
-         父主题用 Theme.MaterialComponents（MaterialCardView 要求 Material 主题，
-         同时它自身继承 Theme.AppCompat，满足 AppCompatActivity 的校验）。
-         纯黑窗口背景 + 无 ActionBar，避免冷启动白闪。 -->
-    <style name="WatchMainTheme" parent="Theme.MaterialComponents.NoActionBar">
+    <!-- Wear OS 主界面 / 壳层主题：**官方 Material 3 Dark**。
+         父主题必须是 Theme.Material3.*（MaterialCardView / MaterialButton / TextInputLayout /
+         Chip / MaterialAlertDialogBuilder 的 M3 样式都要求 Material3 主题，否则膨胀即抛
+         "requires your app theme to be Theme.Material3"）。
+         不覆写任何 colorXxx：颜色一律走官方 M3 baseline 色槽（?attr/colorPrimary 等），
+         只在窗口层面把底色钉成纯黑以适配 AMOLED。 -->
+    <style name="WatchMainTheme" parent="Theme.Material3.Dark.NoActionBar">
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:statusBarColor">@android:color/black</item>
         <item name="android:navigationBarColor">@android:color/black</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="colorPrimary">#D0BCFF</item>
-        <item name="colorPrimaryVariant">#381E72</item>
-        <item name="colorOnPrimary">#381E72</item>
-        <item name="colorSurface">#1E1F22</item>
-        <item name="colorOnSurface">#E3E3E3</item>
     </style>
 
     <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">

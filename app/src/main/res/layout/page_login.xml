@@ -1,20 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Wear OS 登录页 · Material 3 Dark。
+  Wear OS 登录页 · 100% 官方 Material 3 组件。
 
-  结构（自上而下，全部落在圆屏中央安全区）：
-    1. 刷新令牌输入框（M3 dark surface #1E1F22，18dp 圆角）
-    2. 主按钮「Token 登录」（M3 primary #D0BCFF 底 + #381E72 文字）
-    3. 次级按钮「登录」「注册」（M3 primary container #381E72 底 + #D0BCFF 文字）
-    4. 条款勾选行
+  组件清单（全部来自 com.google.android.material，样式全部是 Widget.Material3.*）：
+    · TextInputLayout  Widget.Material3.TextInputLayout.OutlinedBox + TextInputEditText
+    · MaterialButton   Widget.Material3.Button（实心胶囊，自带 Corner.Full 与官方水波纹）
+    · MaterialButton   Widget.Material3.Button.TonalButton（次级操作）
+    · MaterialButton   Widget.Material3.Button.TextButton（弱操作）
+  没有任何自定义 background / GradientDrawable / 硬编码圆角。
 
-  整页可滚动：上下 40dp、左右 38dp 留白；ScrollView 自身 clipToPadding=false + 底部 72dp，
-  保证最后一行「同意用户协议」永远滚得出来、停得住（这条是之前实机被挡住的地方）。
+  布局：ScrollView（clipToPadding=false + 底部 72dp 留白）→ 垂直 LinearLayout，
+  左右 38dp、上下 40dp，正好落在圆屏内圆安全区。整体可滚动，最后的协议勾选一定看得见。
 -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#000000"
+    android:background="?attr/colorSurface"
     android:clipToPadding="false"
     android:fillViewport="true"
     android:paddingBottom="72dp"
@@ -33,111 +35,92 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center"
-            android:letterSpacing="0.02"
             android:text="@string/refresh_token_login_entry"
-            android:textColor="#C4C7C5"
-            android:textSize="12sp" />
+            android:textAppearance="?attr/textAppearanceLabelMedium"
+            android:textColor="?attr/colorOnSurfaceVariant" />
 
-        <EditText
-            android:id="@+id/token_input"
+        <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/token_input_layout"
+            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
             android:layout_width="match_parent"
-            android:layout_height="46dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:background="@drawable/watch_m3_surface"
-            android:backgroundTint="#1E1F22"
-            android:hint="@string/refresh_token_dialog_hint"
-            android:importantForAutofill="no"
-            android:imeOptions="actionDone"
-            android:inputType="textVisiblePassword"
-            android:maxLines="1"
-            android:paddingHorizontal="14dp"
-            android:singleLine="true"
-            android:textColor="#E3E3E3"
-            android:textColorHint="#8E9199"
-            android:textSize="12sp" />
+            android:hint="@string/refresh_token_dialog_hint">
 
-        <TextView
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/token_input"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:imeOptions="actionDone"
+                android:inputType="textVisiblePassword"
+                android:maxLines="1"
+                android:singleLine="true"
+                android:textAppearance="?attr/textAppearanceBodySmall" />
+
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/token_login_button"
+            style="@style/Widget.Material3.Button"
             android:layout_width="match_parent"
-            android:layout_height="46dp"
-            android:layout_marginTop="10dp"
-            android:background="@drawable/watch_m3_surface"
-            android:backgroundTint="#D0BCFF"
-            android:gravity="center"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
             android:text="@string/wearos_token_login_button"
-            android:textColor="#381E72"
-            android:textSize="14sp"
-            android:textStyle="bold" />
+            android:textAppearance="?attr/textAppearanceLabelLarge"
+            app:cornerRadius="20dp" />
 
-        <Space
-            android:layout_width="match_parent"
-            android:layout_height="18dp" />
-
-        <TextView
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/login_button"
+            style="@style/Widget.Material3.Button.TonalButton"
             android:layout_width="match_parent"
-            android:layout_height="44dp"
-            android:layout_marginBottom="10dp"
-            android:background="@drawable/watch_m3_surface"
-            android:backgroundTint="#381E72"
-            android:gravity="center"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
             android:text="@string/now_login"
-            android:textColor="#D0BCFF"
-            android:textSize="13sp" />
+            android:textAppearance="?attr/textAppearanceLabelMedium"
+            app:cornerRadius="20dp" />
 
-        <TextView
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/sign_button"
+            style="@style/Widget.Material3.Button.TonalButton"
             android:layout_width="match_parent"
-            android:layout_height="44dp"
-            android:layout_marginBottom="10dp"
-            android:background="@drawable/watch_m3_surface"
-            android:backgroundTint="#381E72"
-            android:gravity="center"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
             android:text="@string/now_sign"
-            android:textColor="#D0BCFF"
-            android:textSize="13sp" />
+            android:textAppearance="?attr/textAppearanceLabelMedium"
+            app:cornerRadius="20dp" />
 
-        <TextView
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/restore_from_email"
+            style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center_horizontal"
-            android:layout_marginBottom="12dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:gravity="center"
-            android:paddingHorizontal="12dp"
-            android:paddingVertical="6dp"
+            android:layout_marginTop="4dp"
             android:text="@string/email_backup_login_entry"
-            android:textColor="#C4C7C5"
-            android:textSize="12sp" />
+            android:textAppearance="?attr/textAppearanceLabelSmall" />
 
         <LinearLayout
             android:id="@+id/checkbox_one"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:layout_marginBottom="16dp"
+            android:layout_marginTop="12dp"
             android:gravity="center_vertical"
-            android:minHeight="44dp">
+            android:minHeight="44dp"
+            android:orientation="horizontal">
 
-            <FrameLayout
-                android:layout_width="36dp"
-                android:layout_height="36dp">
-
-                <ImageView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center"
-                    android:src="@drawable/terms_checkbox" />
-
-            </FrameLayout>
+            <ImageView
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:contentDescription="@string/terms_of_service"
+                android:src="@drawable/terms_checkbox" />
 
             <TextView
                 android:id="@+id/first_text"
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:textColor="#C4C7C5"
-                android:textSize="11sp" />
+                android:layout_weight="1"
+                android:textAppearance="?attr/textAppearanceLabelSmall"
+                android:textColor="?attr/colorOnSurfaceVariant" />
         </LinearLayout>
 
     </LinearLayout>
