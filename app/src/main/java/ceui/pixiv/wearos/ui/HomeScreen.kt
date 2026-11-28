@@ -108,6 +108,7 @@ fun HomeScreen(
             Box(modifier = Modifier.fillMaxSize()) {
                 ScalingLazyColumn(
                     state = listState,
+                    autoCentering = null,
                     contentPadding = watchContentPadding(padding, extraTop = 96.dp),
                 ) {
                     if (state.source == FeedSource.RANK) {
@@ -305,7 +306,7 @@ private suspend fun fetchFirstPage(
 ): Pair<List<Illust>, String?> = when (source) {
     FeedSource.RECOMMEND -> {
         val home = Client.appApi.getRecommendedWorksWithRanking("illust")
-        (home.ranking_illusts + home.illusts) to home.next_url
+        home.illusts.orEmpty() to home.next_url
     }
 
     FeedSource.RANK -> {

@@ -111,7 +111,7 @@ private fun IllustPageScreen(
                 }
             },
         ) { padding ->
-            ScalingLazyColumn(state = listState, contentPadding = watchContentPadding(padding)) {
+            ScalingLazyColumn(state = listState, autoCentering = null, contentPadding = watchContentPadding(padding)) {
                 illustFeed(
                     state = feed,
                     onOpenDetail = onOpenDetail,

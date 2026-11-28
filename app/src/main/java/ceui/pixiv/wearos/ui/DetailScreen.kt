@@ -111,6 +111,7 @@ fun DetailScreen(
         ) { padding ->
             ScalingLazyColumn(
                 state = listState,
+                autoCentering = null,
                 contentPadding = watchContentPadding(padding, extraHorizontal = 16.dp),
             ) {
                 // 1. 顶部预览卡

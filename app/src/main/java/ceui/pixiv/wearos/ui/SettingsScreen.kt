@@ -62,7 +62,7 @@ fun SettingsScreen(
                 }
             },
         ) { padding ->
-            ScalingLazyColumn(state = listState, contentPadding = watchContentPadding(padding)) {
+            ScalingLazyColumn(state = listState, autoCentering = null, contentPadding = watchContentPadding(padding)) {
                 item {
                     CompactButton(
                         onClick = {

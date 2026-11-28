@@ -108,6 +108,7 @@ fun SearchScreen(
         ) { padding ->
             ScalingLazyColumn(
                 state = listState,
+                autoCentering = null,
                 contentPadding = watchContentPadding(padding),
             ) {
                 illustFeed(
