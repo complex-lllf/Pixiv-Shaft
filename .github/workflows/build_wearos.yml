@@ -13,6 +13,13 @@ on:
   push:
     branches:
       - wearos-mod
+    # 纯文档 / 截图改动不触发构建：改个 README 就把正在跑的 release 编译
+    # 顶掉（concurrency.cancel-in-progress）是最冤的「构建被取消」。
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'README/**'
+      - '.github/ISSUE_TEMPLATE/**'
   workflow_dispatch:
     inputs:
       build_type:
