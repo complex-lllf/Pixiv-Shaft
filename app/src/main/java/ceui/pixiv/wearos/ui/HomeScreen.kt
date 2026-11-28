@@ -1,5 +1,10 @@
 package ceui.pixiv.wearos.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,15 +24,23 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
@@ -86,6 +99,46 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     val feed = state.feed
 
+    // 顶栏随滚动收起 / 回到顶部或往回滚时呼出：读图时把整个圆面让给画面。
+    val density = LocalDensity.current
+    var showTopBar by remember { mutableStateOf(true) }
+    var scrollAccum by remember { mutableFloatStateOf(0f) }
+    val hideThresholdPx = remember(density) { with(density) { 36.dp.toPx() } }
+    val showThresholdPx = remember(density) { with(density) { 14.dp.toPx() } }
+
+    val isAtTop by remember(listState) {
+        derivedStateOf {
+            listState.centerItemIndex == 0 && listState.centerItemScrollOffset <= 12
+        }
+    }
+
+    LaunchedEffect(isAtTop) {
+        if (isAtTop) {
+            showTopBar = true
+            scrollAccum = 0f
+        }
+    }
+
+    val nestedScrollConnection = remember(hideThresholdPx, showThresholdPx) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                val dy = available.y
+                if (dy < 0f) {
+                    scrollAccum = if (scrollAccum < 0f) scrollAccum + dy else dy
+                    if (scrollAccum <= -hideThresholdPx && !isAtTop) {
+                        showTopBar = false
+                    }
+                } else if (dy > 0f) {
+                    scrollAccum = if (scrollAccum > 0f) scrollAccum + dy else dy
+                    if (scrollAccum >= showThresholdPx) {
+                        showTopBar = true
+                    }
+                }
+                return Offset.Zero
+            }
+        }
+    }
+
     val refresh: () -> Unit = {
         scope.launch { loadFeed(feed, state.source, state.rankMode, reset = true) }
     }
@@ -94,6 +147,8 @@ fun HomeScreen(
     }
 
     LaunchedEffect(state.source, state.rankMode) {
+        showTopBar = true
+        scrollAccum = 0f
         feed.reset()
         loadFeed(feed, state.source, state.rankMode, reset = true)
     }
@@ -105,7 +160,11 @@ fun HomeScreen(
             scrollState = listState,
             scrollIndicator = { ScrollIndicator(state = listState) },
         ) { padding ->
-            Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .nestedScroll(nestedScrollConnection),
+            ) {
                 ScalingLazyColumn(
                     state = listState,
                     autoCentering = null,
@@ -145,13 +204,19 @@ fun HomeScreen(
                     )
                 }
 
-                PersistentTopBar(
-                    current = state.source,
-                    onPick = { picked -> state.source = picked },
-                    onSearch = onOpenSearch,
-                    onProfile = onOpenProfile,
+                AnimatedVisibility(
+                    visible = showTopBar,
                     modifier = Modifier.align(Alignment.TopCenter),
-                )
+                    enter = slideInVertically(initialOffsetY = { -it }) + fadeIn(),
+                    exit = slideOutVertically(targetOffsetY = { -it }) + fadeOut(),
+                ) {
+                    PersistentTopBar(
+                        current = state.source,
+                        onPick = { picked -> state.source = picked },
+                        onSearch = onOpenSearch,
+                        onProfile = onOpenProfile,
+                    )
+                }
             }
         }
     }
