@@ -16,11 +16,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,6 +33,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.AppScaffold
@@ -42,6 +45,8 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import ceui.lisa.utils.GlideUtil
 import ceui.pixiv.api.model.Illust
+import ceui.pixiv.wearos.WatchDownloader
+import kotlinx.coroutines.launch
 
 /**
  * 纯黑全屏看图器。
@@ -60,9 +65,12 @@ fun ImageViewerScreen(
         val count = if (illust.page_count > 0) illust.page_count else 1
         (0 until count).map { index -> GlideUtil.getLargeImage(illust, index) }
     }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(pageCount = { pages.size })
     var zoomed by remember { mutableStateOf(false) }
     var showChrome by remember { mutableStateOf(true) }
+    var saving by remember { mutableStateOf(false) }
 
     AppScaffold(timeText = {}) {
         Box(
@@ -94,6 +102,23 @@ fun ImageViewerScreen(
                 ) {
                     FilledTonalIconButton(onClick = onBack) {
                         Icon(Icons.Filled.Close, contentDescription = "返回")
+                    }
+                    FilledTonalIconButton(
+                        onClick = {
+                            if (!saving) {
+                                saving = true
+                                scope.launch {
+                                    WatchDownloader.saveIllust(
+                                        context = context,
+                                        illust = illust,
+                                        pageIndex = pagerState.currentPage,
+                                    )
+                                    saving = false
+                                }
+                            }
+                        },
+                    ) {
+                        Icon(Icons.Filled.Download, contentDescription = "保存当前页")
                     }
                     if (pages.size > 1) {
                         Box(
