@@ -40,6 +40,8 @@ plugins {
     // 还得额外挂 com.android.legacy-kapt，且会把 kotlin-compiler-embeddable 拖进 classpath
     // （见 buildscript 里 kotlinter 被停用的注释，同一个坑）。
     id 'com.google.devtools.ksp' version '2.3.12' apply false
+    // Wear OS Compose：编译器插件版本必须与 Kotlin 一致（2.0 起由 Kotlin 自己分发）
+    id 'org.jetbrains.kotlin.plugin.compose' version "$kotlin_version" apply false
     alias(libs.plugins.hilt) apply false
 }
 

@@ -432,7 +432,7 @@ public class OutWakeActivity extends BaseActivity<ActivityOutWakeBinding> {
 
     private void openMainActivity() {
         // Wear OS：登录完成后进新的 Material 3 主界面。
-        startActivity(new Intent(mContext, ceui.pixiv.wearos.WatchMainActivity.class));
+        startActivity(new Intent(mContext, ceui.pixiv.wearos.WatchComposeActivity.class));
         finish();
     }
 

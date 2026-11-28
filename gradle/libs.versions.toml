@@ -1,5 +1,10 @@
 [versions]
 activity = "1.9.3"
+# Wear OS Compose：BOM 锁 runtime/ui，wear 组件单独锁 1.7.2（对应 Compose 1.8.x，
+# 与仓库 Kotlin 2.2.21 的 compose compiler 插件版本一致）。
+composeBom = "2025.09.00"
+wearCompose = "1.7.2"
+coilCompose = "2.7.0"
 agentweb = "v4.1.9-androidx"
 androidxAnnotation = "1.9.1"
 androidxTestJunit = "1.2.1"
@@ -137,6 +142,19 @@ timber = { module = "com.jakewharton.timber:timber", version.ref = "timber" }
 toaster = { module = "com.github.getActivity:Toaster", version.ref = "toaster" }
 utilCode = { module = "com.blankj:utilcodex", version.ref = "utilCode" }
 zoomImage = { module = "io.github.panpf.zoomimage:zoomimage-view-sketch4", version.ref = "zoomImage" }
+
+# ── Wear OS Compose ───────────────────────────────────────────────
+composeBom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
+composeUi = { module = "androidx.compose.ui:ui" }
+composeFoundation = { module = "androidx.compose.foundation:foundation" }
+composeMaterial = { module = "androidx.compose.material:material" }
+composeMaterialIconsExtended = { module = "androidx.compose.material:material-icons-extended" }
+composeUiToolingPreview = { module = "androidx.compose.ui:ui-tooling-preview" }
+wearComposeMaterial3 = { module = "androidx.wear.compose:compose-material3", version.ref = "wearCompose" }
+wearComposeFoundation = { module = "androidx.wear.compose:compose-foundation", version.ref = "wearCompose" }
+wearComposeNavigation = { module = "androidx.wear.compose:compose-navigation", version.ref = "wearCompose" }
+activityCompose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
+coilCompose = { module = "io.coil-kt:coil-compose", version.ref = "coilCompose" }
 
 [plugins]
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
