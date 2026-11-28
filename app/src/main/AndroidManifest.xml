@@ -133,6 +133,10 @@
             android:name="ceui.pixiv.wearos.WatchDetailActivity"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
             android:theme="@style/WatchMainTheme" />
+        <!-- Wear OS 以图搜图页：先选图再交给 ReverseImage，链路才完整。 -->
+        <activity
+            android:name="ceui.pixiv.wearos.WatchReverseActivity"
+            android:theme="@style/WatchMainTheme" />
         <!-- Wear OS 新 M3 搜索页：TextInputLayout + FilterChip，不再拉起旧 SearchActivity。 -->
         <activity
             android:name="ceui.pixiv.wearos.WatchSearchActivity"
