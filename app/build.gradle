@@ -92,9 +92,21 @@ android {
         // 仅保留 App 实际支持的语言资源（对齐 locales_config.xml），剔除第三方库自带的 80+ 种未用语言
         resourceConfigurations += ['zh', 'zh-rCN', 'zh-rTW', 'zh-rHK', 'en', 'ja', 'ko', 'ru', 'tr', 'id', 'in']
         ndk {
-            // Production remains arm64-only. CI can request x86_64 so instrumented tests run on
-            // GitHub's hardware-accelerated emulator without changing shipped APKs.
-            abiFilters providers.gradleProperty('SHAFT_TEST_ABI').getOrElse('arm64-v8a')
+            // Wear OS 分支：**同时打 32 位与 64 位**。
+            //
+            // 三星 Galaxy Watch 4/5/6/7 虽然用的是 64 位 Exynos，但 Wear OS 用户空间是 32 位
+            // （armeabi-v7a），只带 arm64-v8a 的包在表上会被 PackageManager 直接拒装：
+            //   INSTALL_FAILED_NO_MATCHING_ABIS。
+            // 两个 ABI 都打，nativelib 体积约翻倍（cronet + mmkv + 自家 CMake 两个 .so），
+            // 但这是「能装能跑」的前提。
+            //
+            // SHAFT_TEST_ABI 仍可覆盖（CI 的仪器测试要跑 x86_64 硬件加速模拟器）。
+            def testAbi = providers.gradleProperty('SHAFT_TEST_ABI').getOrNull()
+            if (testAbi != null && !testAbi.trim().isEmpty()) {
+                abiFilters testAbi
+            } else {
+                abiFilters 'armeabi-v7a', 'arm64-v8a'
+            }
         }
 
         // Shaft community events server (shaft-api-v2). The URL is not secret.

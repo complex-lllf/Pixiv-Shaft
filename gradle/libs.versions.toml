@@ -34,7 +34,13 @@ junit4 = "4.13.2"
 lifecycle = "2.8.7"
 markwon = "4.6.2"
 material = "1.14.0"
-mmkv = "2.2.3"
+mmkv = "1.3.9"
+# Wear OS: MMKV 故意停在 1.3.9（上游是 2.2.3）。
+# 2.x 的 AAR 只发 arm64-v8a + x86_64，而三星 Galaxy Watch 4~7 的 Wear OS 用户空间是 32 位
+# （armeabi-v7a）：缺 libmmkv.so 会 UnsatisfiedLinkError，缺整个 32 位分支则直接
+# INSTALL_FAILED_NO_MATCHING_ABIS。1.3.9 是最后一个同时带 armeabi-v7a / arm64-v8a / x86 / x86_64 的版本；
+# 本仓用到的 API（initialize(Context, LibLoader) / defaultMMKV / mmkvWithID / encode/decode* / clearAll）
+# 在 1.3.x 全部存在。等 MMKV 恢复 32 位发布、或不再支持 32 位手表时可以升回去。
 mockWebServer = "4.12.0"
 muzei = "3.4.2"
 okhttp = "4.12.0"
