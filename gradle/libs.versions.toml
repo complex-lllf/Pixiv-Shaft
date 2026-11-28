@@ -1,10 +1,10 @@
 [versions]
 activity = "1.9.3"
-# Wear OS Compose：BOM 锁 runtime/ui，wear 组件单独锁 1.7.2（对应 Compose 1.8.x，
-# 与仓库 Kotlin 2.2.21 的 compose compiler 插件版本一致）。
+# Wear OS Compose：BOM 锁 runtime/ui/foundation。
+# wear 组件锁 1.6.2 —— 1.7.x 的 AAR 要求 compileSdk 37 + AGP 9.1.0，本仓 compileSdk 固定 36、
+# AGP 固定 9.0.1，升了就得动 AGP 版本，只能停在 1.6.2（它的 AAR 元数据只要求 compileSdk 35 / AGP 8.6.0）。
 composeBom = "2025.09.00"
-wearCompose = "1.7.2"
-coilCompose = "2.7.0"
+wearCompose = "1.6.2"
 agentweb = "v4.1.9-androidx"
 androidxAnnotation = "1.9.1"
 androidxTestJunit = "1.2.1"
@@ -154,7 +154,6 @@ wearComposeMaterial3 = { module = "androidx.wear.compose:compose-material3", ver
 wearComposeFoundation = { module = "androidx.wear.compose:compose-foundation", version.ref = "wearCompose" }
 wearComposeNavigation = { module = "androidx.wear.compose:compose-navigation", version.ref = "wearCompose" }
 activityCompose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
-coilCompose = { module = "io.coil-kt:coil-compose", version.ref = "coilCompose" }
 
 [plugins]
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }

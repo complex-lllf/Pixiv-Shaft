@@ -116,38 +116,21 @@
             android:exported="true"
             android:label="@string/muzei_settings_title"
             android:theme="@style/SplashTheme"/>
-        <!-- Wear OS 主界面：Material 3 纯黑圆屏 + 8 等分圆环扇区（ceui.pixiv.wearos.WatchMainActivity）。
-             旧 MainActivity 保留在包里作为深链 / 内部跳转的容器，但不再吃 LAUNCHER。 -->
-        <!-- Jetpack Compose for Wear OS Material 3 主界面（launcher）。 -->
+        <!-- Wear OS 唯一入口：Jetpack Compose for Wear OS Material 3。
+             首页 / 来源 / 搜索 / 详情 / 登录全部在这一个 Activity 的 Compose 栈里切换，
+             旧 XML 手表页（WatchMainActivity / WatchDetailActivity / WatchSearchActivity /
+             WatchReverseActivity）已经连同布局与自绘圆环控件一并删除。 -->
         <activity
             android:name="ceui.pixiv.wearos.WatchComposeActivity"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
             android:exported="true"
-            android:theme="@style/WatchMainTheme">
+            android:theme="@style/WatchMainTheme"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <!-- 旧 XML 主界面：保留但不再启动（Compose 版接管后逐步删除）。 -->
-        <activity
-            android:name="ceui.pixiv.wearos.WatchMainActivity"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
-            android:theme="@style/WatchMainTheme" />
-        <!-- Wear OS 新 M3 详情页：全屏图 + 官方 M3 组件，不复用旧 V3 详情壳。 -->
-        <activity
-            android:name="ceui.pixiv.wearos.WatchDetailActivity"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
-            android:theme="@style/WatchMainTheme" />
-        <!-- Wear OS 以图搜图页：先选图再交给 ReverseImage，链路才完整。 -->
-        <activity
-            android:name="ceui.pixiv.wearos.WatchReverseActivity"
-            android:theme="@style/WatchMainTheme" />
-        <!-- Wear OS 新 M3 搜索页：TextInputLayout + FilterChip，不再拉起旧 SearchActivity。 -->
-        <activity
-            android:name="ceui.pixiv.wearos.WatchSearchActivity"
-            android:theme="@style/WatchMainTheme"
-            android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".activities.MainActivity"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"

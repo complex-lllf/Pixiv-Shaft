@@ -492,61 +492,20 @@ public class MainActivity extends BaseActivity<ActivityCoverBinding>
         return "home";
     }
 
-    /** 表盘内壁圆弧按钮层（见 installWatchArcUi）。 */
-    private ceui.pixiv.wearos.AnnularSectorRingView watchArc = null;
-
     /**
-     * Wear OS：把「矩形底栏 + 顶栏右上角图标」换成沿表盘内壁圆弧排列的圆形按钮。
+     * Wear OS：旧首页现在只做一件事 —— 把矩形 chrome 收掉。
      *
-     * <p>圆屏上贴角控件的问题不是「丑」，而是点不到：3 点钟位置的悬浮按钮有一半落在物理屏幕
-     * 之外，触摸事件根本不会命中；顶栏右上角的「更多」同理。所以导航整体搬到
-     * ceui.pixiv.wearos.CircularArcEdgeLayout：按钮圆心落在 R - 半个按钮 - 6dp 的轨道上，
-     * 外缘贴着内壁但不切角，中央整块留给插画。
-     *
-     * <p>角度按屏幕坐标系（3 点钟 = 0°、6 点钟 = 90°、12 点钟 = 270°）：
-     * 顶部 235° / 270° / 305°（搜索 / 以图搜图 / 菜单），
-     * 底部 126° / 102° / 78° / 54°（推荐 / 榜单 / 搜索 / 我的）。
-     *
-     * <p>原底栏只是 GONE 而不是移除：它的 tab 选中态、insets 分发、崩溃兜底都还在，
-     * 这里只换「呈现方式」，不动 ViewPager / 抽屉的既有契约。
+     * <p>真正的界面已经整体搬到 Jetpack Compose（ceui.pixiv.wearos.WatchComposeActivity），
+     * 这里不再往视图树里加任何自绘控件。留着这个方法只是给深链接 / 旧入口兜底：底栏和顶栏
+     * 在圆表上会被切掉一半，直接 GONE。
      */
     private void installWatchArcUi() {
-        if (watchArc != null) {
-            return;
-        }
         try {
             baseBind.bottomBarFrame.setVisibility(View.GONE);
             View toolbar = findViewById(R.id.toolbar);
             if (toolbar != null) {
                 toolbar.setVisibility(View.GONE);
             }
-
-            final ceui.pixiv.wearos.AnnularSectorRingView arc =
-                    new ceui.pixiv.wearos.AnnularSectorRingView(this);
-            baseBind.drawerLayout.addView(
-                    arc,
-                    new android.widget.FrameLayout.LayoutParams(
-                            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                            android.view.ViewGroup.LayoutParams.MATCH_PARENT));
-            watchArc = arc;
-
-            // 底部内圆弧：四个主入口
-            arc.addCircleButton(R.drawable.ic_baseline_star_24, 126f, "推荐",
-                    () -> selectTabByMenuId(R.id.action_1));
-            arc.addCircleButton(R.drawable.ic_collections_black_24dp, 102f, "榜单",
-                    () -> selectTabByMenuId(R.id.action_2));
-            arc.addCircleButton(R.drawable.ic_setcat_search, 78f, "搜索",
-                    this::openSearchPage);
-            arc.addCircleButton(R.drawable.ic_setcat_person, 54f, "我的",
-                    this::selectMeTab);
-
-            // 顶部内圆弧：原来挤在顶栏右上角的三颗
-            arc.addCircleButton(R.drawable.ic_setcat_search, 235f, "搜索",
-                    this::openSearchPage);
-            arc.addCircleButton(R.drawable.ic_setcat_photo, 270f, "以图搜图",
-                    this::selectPhoto);
-            arc.addCircleButton(R.drawable.ic_more_vert_black_24dp, 305f, "更多",
-                    this::openDrawerMenu);
             hideLegacyWatchChrome();
         } catch (Throwable t) {
             t.printStackTrace();
@@ -579,9 +538,6 @@ public class MainActivity extends BaseActivity<ActivityCoverBinding>
             return;
         }
         // 圆弧按钮自己所在的那层不要递归（里面的 ImageView 不是这几种类型，无所谓，保险起见跳过）
-        if (view == watchArc) {
-            return;
-        }
         if (view instanceof com.google.android.material.appbar.AppBarLayout
                 || view instanceof androidx.appcompat.widget.Toolbar
                 || view instanceof com.google.android.material.tabs.TabLayout) {
