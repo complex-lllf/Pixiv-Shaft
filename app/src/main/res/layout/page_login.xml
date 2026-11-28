@@ -1,22 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Wear OS 登录页。
+  Wear OS 登录页 · Material 3 Dark。
 
-  针对圆屏做了四件事：
-  1. 整页包进 ScrollView：表盘竖直方向只有 ~1.4 英寸，480px 高放不下「Token 输入 + 两个大按钮 +
-     条款勾选」，硬塞就会被圆弧切掉底部；可滚动后任何机型都能触达全部控件。
-  2. 内容区左右 36dp、上下 40dp padding：控件完整落在圆心区域，不会被圆弧边缘吃掉首尾字。
-  3. Refresh Token 输入框 + 「Token 登录」按钮提到最上面当首选：手表上走浏览器 OAuth
-     （选浏览器 → 登录 → 回跳）几乎不可用，粘贴一个 refresh_token 是唯一现实的登录方式。
-  4. ScrollView 自己 clipToPadding=false + 底部 72dp 内边距：这是「协议勾选不被挡住」的关键。
-     内容区那 40dp padding 在最后一个控件之后就结束了，剩下的高度全被底部的弧吃掉；
-     把留白下移到 ScrollView 的 padding（可见区域仍然铺满、可以滚进这块区域），
-     最后一行才滚得出来、停得住。
+  结构（自上而下，全部落在圆屏中央安全区）：
+    1. 刷新令牌输入框（M3 dark surface #1E1F22，18dp 圆角）
+    2. 主按钮「Token 登录」（M3 primary #D0BCFF 底 + #381E72 文字）
+    3. 次级按钮「登录」「注册」（M3 primary container #381E72 底 + #D0BCFF 文字）
+    4. 条款勾选行
+
+  整页可滚动：上下 40dp、左右 38dp 留白；ScrollView 自身 clipToPadding=false + 底部 72dp，
+  保证最后一行「同意用户协议」永远滚得出来、停得住（这条是之前实机被挡住的地方）。
 -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="#000000"
     android:clipToPadding="false"
     android:fillViewport="true"
     android:paddingBottom="72dp"
@@ -28,26 +26,25 @@
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="vertical"
-        android:paddingHorizontal="36dp"
+        android:paddingHorizontal="38dp"
         android:paddingVertical="40dp">
-
-        <!-- ── Refresh Token 快捷登录（首选） ───────────────────────────── -->
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:alpha="0.85"
             android:gravity="center"
+            android:letterSpacing="0.02"
             android:text="@string/refresh_token_login_entry"
-            android:textColor="@color/white"
+            android:textColor="#C4C7C5"
             android:textSize="12sp" />
 
         <EditText
             android:id="@+id/token_input"
             android:layout_width="match_parent"
-            android:layout_height="44dp"
-            android:layout_marginTop="8dp"
-            android:background="@drawable/round_corner_white_r20"
+            android:layout_height="46dp"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/watch_m3_surface"
+            android:backgroundTint="#1E1F22"
             android:hint="@string/refresh_token_dialog_hint"
             android:importantForAutofill="no"
             android:imeOptions="actionDone"
@@ -55,66 +52,64 @@
             android:maxLines="1"
             android:paddingHorizontal="14dp"
             android:singleLine="true"
-            android:textColor="@color/black"
-            android:textColorHint="#99000000"
+            android:textColor="#E3E3E3"
+            android:textColorHint="#8E9199"
             android:textSize="12sp" />
 
         <TextView
             android:id="@+id/token_login_button"
-            style="@style/textMontserratSemiBold"
             android:layout_width="match_parent"
-            android:layout_height="44dp"
-            android:layout_marginTop="8dp"
-            android:background="@drawable/round_corner_white_r20"
+            android:layout_height="46dp"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/watch_m3_surface"
+            android:backgroundTint="#D0BCFF"
             android:gravity="center"
             android:text="@string/wearos_token_login_button"
-            android:textColor="@color/black"
-            android:textSize="14sp" />
+            android:textColor="#381E72"
+            android:textSize="14sp"
+            android:textStyle="bold" />
 
         <Space
             android:layout_width="match_parent"
             android:layout_height="18dp" />
 
-        <!-- ── 浏览器 OAuth（表上基本走不通，保留兜底） ─────────────────── -->
-
         <TextView
             android:id="@+id/login_button"
-            style="@style/textMontserratSemiBold"
             android:layout_width="match_parent"
             android:layout_height="44dp"
             android:layout_marginBottom="10dp"
-            android:background="@drawable/round_corner_white_r20"
+            android:background="@drawable/watch_m3_surface"
+            android:backgroundTint="#381E72"
             android:gravity="center"
             android:text="@string/now_login"
-            android:textColor="@color/black"
-            android:textSize="14sp" />
+            android:textColor="#D0BCFF"
+            android:textSize="13sp" />
 
         <TextView
             android:id="@+id/sign_button"
-            style="@style/textMontserratSemiBold"
             android:layout_width="match_parent"
             android:layout_height="44dp"
             android:layout_marginBottom="10dp"
-            android:background="@drawable/round_corner_white_r20"
+            android:background="@drawable/watch_m3_surface"
+            android:backgroundTint="#381E72"
             android:gravity="center"
             android:text="@string/now_sign"
-            android:textColor="@color/black"
-            android:textSize="14sp" />
+            android:textColor="#D0BCFF"
+            android:textSize="13sp" />
 
         <TextView
             android:id="@+id/restore_from_email"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center_horizontal"
-            android:layout_marginBottom="14dp"
-            android:alpha="0.85"
+            android:layout_marginBottom="12dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:gravity="center"
             android:paddingHorizontal="12dp"
             android:paddingVertical="6dp"
             android:text="@string/email_backup_login_entry"
-            android:textColor="@color/white"
-            android:textSize="13sp" />
+            android:textColor="#C4C7C5"
+            android:textSize="12sp" />
 
         <LinearLayout
             android:id="@+id/checkbox_one"
@@ -141,8 +136,8 @@
                 android:id="@+id/first_text"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textColor="@color/white"
-                android:textSize="12sp" />
+                android:textColor="#C4C7C5"
+                android:textSize="11sp" />
         </LinearLayout>
 
     </LinearLayout>
