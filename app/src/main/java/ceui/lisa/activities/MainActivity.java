@@ -547,8 +547,52 @@ public class MainActivity extends BaseActivity<ActivityCoverBinding>
                     this::selectPhoto);
             arc.addCircleButton(R.drawable.ic_more_vert_black_24dp, 305f, "更多",
                     this::openDrawerMenu);
+            hideLegacyWatchChrome();
         } catch (Throwable t) {
             t.printStackTrace();
+        }
+    }
+
+    /**
+     * Wear OS：收掉和圆弧按钮打架的旧版矩形 chrome。
+     *
+     * <p>实机截图里「动态」「推荐用户 / 查看更多」那一条头部、以及底部「全部 / 公开 / 私有」
+     * 横向筛选条，都是给矩形手机屏设计的：它们贴着上下边缘，正好压在新加的弧线按钮下面，
+     * 既挡字又抢点击。这里按**类型**而不是 id 收（这栋布局是多层 include 出来的，
+     * 按 id 收要维护一串硬编码），只处理 AppBar / Toolbar / TabLayout 三类：
+     * 页面内容（瀑布流、货架）一行不动。
+     */
+    private void hideLegacyWatchChrome() {
+        try {
+            View host = findViewById(android.R.id.content);
+            if (host == null) {
+                return;
+            }
+            hideLegacyWatchChrome(host, 0);
+        } catch (Throwable t) {
+            t.printStackTrace();
+        }
+    }
+
+    private void hideLegacyWatchChrome(View view, int depth) {
+        if (view == null || depth > 24) {
+            return;
+        }
+        // 圆弧按钮自己所在的那层不要递归（里面的 ImageView 不是这几种类型，无所谓，保险起见跳过）
+        if (view == watchArc) {
+            return;
+        }
+        if (view instanceof com.google.android.material.appbar.AppBarLayout
+                || view instanceof androidx.appcompat.widget.Toolbar
+                || view instanceof com.google.android.material.tabs.TabLayout) {
+            view.setVisibility(View.GONE);
+            return;
+        }
+        if (view instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                hideLegacyWatchChrome(group.getChildAt(i), depth + 1);
+            }
         }
     }
 
