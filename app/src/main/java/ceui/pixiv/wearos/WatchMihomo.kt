@@ -3,7 +3,6 @@ package ceui.pixiv.wearos
 import android.content.Context
 import android.net.Uri
 import java.io.File
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -104,11 +103,17 @@ object WatchMihomo {
         }
     }
 
+    /**
+     * 停内核。
+     *
+     * <p>只用 API 1 就有、且不会阻塞调用线程的 [Process.destroy]：
+     * `waitFor(timeout, unit)` / `destroyForcibly()` 都是 API 26，minSdk 25 上会被 lint 判 NewApi
+     * （这个仓库把 NewApi 设成 fatal，release 直接编不过）。
+     */
     fun stop() {
-        runCatching { process?.destroy() }
-        runCatching { process?.waitFor(2, TimeUnit.SECONDS) }
-        runCatching { process?.destroyForcibly() }
+        val target = process
         process = null
+        runCatching { target?.destroy() }
     }
 
     // ── 内部 ────────────────────────────────────────────────────────────
