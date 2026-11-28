@@ -249,7 +249,6 @@ public class SearchActivity extends BaseActivity<FragmentNewSearchBinding> {
         }
     }
 
-    @Override
     /**
      * Wear OS：搜索页的圆屏收口。
      *
