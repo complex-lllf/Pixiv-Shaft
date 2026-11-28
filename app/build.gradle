@@ -86,7 +86,10 @@ android {
 
     defaultConfig {
         applicationId "ceui.pixiv"
-        minSdkVersion 24
+        // minSdk 25：androidx.wear.compose:compose-material-core 的 AndroidManifest 写的是
+        // minSdkVersion 25，24 会直接被清单合并器拒掉。Wear OS 3 起所有手表的 API 都在 30 以上，
+        // 这一档只影响早已跑不动本 App 的 6 年前手机。
+        minSdkVersion 25
         targetSdkVersion 36
         versionCode 43800
         versionName "4.9.11"
