@@ -1,41 +1,56 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Wear OS 主界面 · Material 3（纯黑圆屏）。
+  Wear OS 主界面 · 官方 Material 3（纯黑圆屏）。
 
   层次：
-    · 底层：单列 RecyclerView（插画卡片流），四周 38dp 内边距，正好落在外圈圆环以内
-    · 中层：状态文字（加载中 / 出错 / 空），只在这几种情况下可见
-    · 顶层：AnnularSectorRingView，8 等分圆环扇区，内圆完全透传触摸
+    · 垂直容器：顶部「当前来源」标签（M3 label）+ 单列卡片流
+    · 顶层：AnnularSectorRingView 外圈扇区（5 等分），内圆透传触摸
 
-  旧壳（DrawerLayout / ViewPager / BottomNavigationView / 紫色 TabLayout / 动态大标题）在这里
-  一行都没有 —— 这套布局是从零写的，不 include 任何旧 XML。
+  内边距 38dp：卡片完整落在外环以内，滚动时被圆环自然框住。
 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#000000">
+    android:background="@android:color/black">
 
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/watch_feed"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:clipToPadding="false"
+        android:orientation="vertical"
         android:paddingStart="38dp"
-        android:paddingTop="38dp"
+        android:paddingTop="52dp"
         android:paddingEnd="38dp"
-        android:paddingBottom="38dp"
-        android:scrollbars="none" />
+        android:paddingBottom="38dp">
 
-    <TextView
-        android:id="@+id/watch_status"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:gravity="center"
-        android:paddingHorizontal="52dp"
-        android:textColor="#C4C7C5"
-        android:textSize="12sp"
-        android:visibility="gone" />
+        <TextView
+            android:id="@+id/watch_source"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:textAppearance="?attr/textAppearanceLabelLarge"
+            android:textColor="?attr/colorOnSurfaceVariant" />
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/watch_feed"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="6dp"
+            android:layout_weight="1"
+            android:clipToPadding="false"
+            android:paddingBottom="12dp"
+            android:scrollbars="none" />
+
+        <TextView
+            android:id="@+id/watch_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:paddingHorizontal="8dp"
+            android:textAppearance="?attr/textAppearanceLabelMedium"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:visibility="gone" />
+
+    </LinearLayout>
 
     <ceui.pixiv.wearos.AnnularSectorRingView
         android:id="@+id/watch_ring"
