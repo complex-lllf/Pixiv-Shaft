@@ -172,27 +172,40 @@ public class Common {
     }
 
     /**
-     * Toast 兜底。
+     * 统一提示出口：走自绘浮层 [ceui.pixiv.wearos.WatchToast]。
      *
-     * <p>Wear OS 上弹 toast 会走系统的 Wear 通知样式；个别表型 / 定制 ROM 上
-     * {@code Toast.show()} 会抛 {@code RuntimeException("setView must have been called")}
-     * 或 BadTokenException，把整个进程带崩。提示文案永远不该比业务更重要，
-     * 这里统一吞掉异常并记一条日志。
+     * <p>Wear OS 上 android.widget.Toast.show() 会抛 setView must have been called
+     * （系统 Wear Toast 是通知式样式，makeText 造出来的实例没有 view），
+     * 第三方 Toaster 库把它丢进自己的 Handler 延迟执行，崩在无应用栈的回调里。
+     * 这里直接换成往当前 Activity 叠圆角浮层，全程不碰 Toast。
      */
-    private static void safeToast(Runnable show) {
+    private static void safeToast(Object text, boolean isLong) {
         try {
-            show.run();
+            ceui.pixiv.wearos.WatchToast.INSTANCE.show(
+                    ceui.lisa.activities.Shaft.getContext(), String.valueOf(text), isLong);
         } catch (Throwable t) {
             Log.w("Common", "toast failed: " + t);
         }
     }
 
+    private static String resolveString(int resId) {
+        android.content.Context context = ceui.lisa.activities.Shaft.getContext();
+        if (context == null) {
+            return String.valueOf(resId);
+        }
+        try {
+            return context.getString(resId);
+        } catch (Throwable t) {
+            return String.valueOf(resId);
+        }
+    }
+
     public static <T> void showToast(T t) {
-        safeToast(() -> Toaster.show(t));
+        safeToast(t, false);
     }
 
     public static void showToast(int id) {
-        safeToast(() -> Toaster.show(id));
+        safeToast(resolveString(id), false);
     }
 
     /**
@@ -208,7 +221,7 @@ public class Common {
      * */
     //2成功， 3失败， 4info
     public static <T> void showToast(T t, int type) {
-        safeToast(() -> Toaster.show(t));
+        safeToast(t, false);
     }
 
     public static String getAppVersionCode(Context context) {
@@ -242,13 +255,7 @@ public class Common {
     }
 
     public static <T> void showToast(T t, boolean isLong) {
-        safeToast(() -> {
-            if (isLong) {
-                Toaster.showLong(t);
-            } else {
-                Toaster.showShort(t);
-            }
-        });
+        safeToast(t, isLong);
     }
     public static void copy(Context context, String s) {
         ClipBoardUtils.putTextIntoClipboard(context, s, true);

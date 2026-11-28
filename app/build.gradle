@@ -431,7 +431,9 @@ dependencies {
     implementation libs.pixivLogin
     implementation libs.jsoup
 
-    implementation libs.toaster
+    // Wear OS：toaster 库已由本仓自绘实现顶替（app/src/main/java/com/hjq/toast/Toaster.java）。
+    // 原库用 android.widget.Toast 延迟 show，在三星 Wear 上必崩（setView must have been called）。
+    // implementation libs.toaster
     implementation libs.timber
 
     // Wear OS: ONNX Runtime（端侧翻译 / 漫画 OCR 推理）已移除 —— 相关实现改为 stub，
