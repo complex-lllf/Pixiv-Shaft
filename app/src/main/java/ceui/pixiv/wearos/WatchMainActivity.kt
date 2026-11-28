@@ -86,45 +86,43 @@ class WatchMainActivity : AppCompatActivity() {
     }
 
     /**
-     * 8 等分圆环：12 点起顺时针。
+     * 外圈扇区：5 等分，只放**互不重复**的入口。
      *
-     * <p>每一次点击都立刻给反馈（Toast + 扇区高亮），因为手表上没有 hover、
-     * 列表又可能已经停在同一份数据上 —— 静默执行会被当成「按钮点不了」。
+     * <p>去掉的两个：以图搜图（需要先选图才有意义，放在环上和搜索重复）、
+     * 刷新（和「推荐」完全同源，等于同一份数据按两次）。
+     *
+     * <p>每次点击都立刻给反馈：Toast 报出动作名 + 顶部来源标签同步更新。
+     * 手表上没有 hover，列表又可能停在同一份数据上，静默执行会被当成「点不了」。
      */
     private fun installRing() {
-        ring.addItem(R.drawable.ic_baseline_star_24, "推荐") {
+        ring.addItem(R.drawable.ic_home_black_24dp, "推荐") {
             WatchToast.show(this, "推荐", false)
             load(Source.RECOMMEND)
         }
-        ring.addItem(R.drawable.ic_collections_black_24dp, "排行") {
+        ring.addItem(R.drawable.ic_equalizer_black_24dp, "排行") {
             WatchToast.show(this, "今日排行", false)
             load(Source.RANK)
         }
-        ring.addItem(R.drawable.ic_setcat_person, "关注") {
+        ring.addItem(R.drawable.ic_baseline_explore_24, "关注") {
             WatchToast.show(this, "关注", false)
             load(Source.FOLLOW)
         }
-        ring.addItem(R.drawable.ic_setcat_photo, "以图搜图") {
-            WatchToast.show(this, "以图搜图", false)
-            launch(WatchReverseActivity::class.java)
-        }
-        ring.addItem(R.drawable.ic_setcat_search, "搜索") {
-            WatchToast.show(this, "搜索", false)
-            launch(WatchSearchActivity::class.java)
-        }
-        ring.addItem(R.drawable.ic_more_vert_black_24dp, "设置") {
-            WatchToast.show(this, "设置", false)
-            openRoute(TemplateRoute.SETTINGS)
-        }
-        ring.addItem(R.drawable.ic_like_heart_fill, "收藏") {
+        ring.addItem(R.drawable.ic_favorite_black_24dp, "收藏") {
             WatchToast.show(this, "我的收藏", false)
             load(Source.BOOKMARK)
         }
-        ring.addItem(R.drawable.ic_setcat_photo, "刷新") {
-            WatchToast.show(this, "刷新", false)
-            load(currentSource)
+        ring.addItem(R.drawable.ic_search_black_24dp, "搜索") {
+            WatchToast.show(this, "搜索", false)
+            launch(WatchSearchActivity::class.java)
         }
         ring.setSelectedIndex(0)
+        updateSourceLabel("推荐")
+    }
+
+    /** 顶部来源标签：让「当前在看什么」一眼可见，也是每次切换扇区的即时反馈。 */
+    private fun updateSourceLabel(name: String) {
+        if (isFinishing || isDestroyed) return
+        runCatching { findViewById<TextView>(R.id.watch_source)?.text = name }
     }
 
     private fun launch(cls: Class<*>) {
@@ -141,6 +139,19 @@ class WatchMainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // 从详情页回来时把来源标签补回来（页面可能被系统回收重建过）
+        updateSourceLabel(
+            when (currentSource) {
+                Source.RECOMMEND -> "推荐"
+                Source.RANK -> "今日排行"
+                Source.FOLLOW -> "关注"
+                Source.BOOKMARK -> "我的收藏"
+            },
+        )
+    }
+
     override fun onDestroy() {
         loadJob?.cancel()
         loadJob = null
@@ -153,6 +164,14 @@ class WatchMainActivity : AppCompatActivity() {
         if (loading || isFinishing || isDestroyed) return
         loading = true
         currentSource = source
+        updateSourceLabel(
+            when (source) {
+                Source.RECOMMEND -> "推荐"
+                Source.RANK -> "今日排行"
+                Source.FOLLOW -> "关注"
+                Source.BOOKMARK -> "我的收藏"
+            },
+        )
         if (adapter.itemCount == 0) {
             showStatusQuietly(getString(R.string.loading_text))
         }
