@@ -1,18 +1,25 @@
 package ceui.pixiv.wearos.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.Card
 import androidx.wear.compose.material3.CardDefaults
+import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import ceui.lisa.utils.GlideUtil
@@ -117,6 +125,7 @@ fun IllustCard(
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ),
@@ -125,7 +134,7 @@ fun IllustCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(116.dp),
+                .height(138.dp),
         ) {
             WatchImage(
                 model = if (WatchUiFlags.useLargeThumb) {
@@ -143,35 +152,72 @@ fun IllustCard(
                     .clip(shape)
                     .background(
                         Brush.verticalGradient(
-                            0.40f to Color.Transparent,
-                            1f to Color.Black.copy(alpha = 0.84f),
+                            0.35f to Color.Transparent,
+                            0.72f to Color.Black.copy(alpha = 0.65f),
+                            1f to Color.Black.copy(alpha = 0.92f),
                         ),
                     ),
             )
-            if (illust.page_count > 1) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = 8.dp, end = 12.dp)
-                        .background(
-                            color = Color.Black.copy(alpha = 0.62f),
-                            shape = CircleShape,
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 8.dp, end = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val bookmarks = illust.total_bookmarks ?: 0
+                if (bookmarks > 0) {
+                    Row(
+                        modifier = Modifier
+                            .background(
+                                color = Color.Black.copy(alpha = 0.62f),
+                                shape = CircleShape,
+                            )
+                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Favorite,
+                            contentDescription = null,
+                            tint = if (illust.isBookmarked) {
+                                Color(0xFFFF5E8E)
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            },
+                            modifier = Modifier.size(10.dp),
                         )
-                        .padding(horizontal = 7.dp, vertical = 2.dp),
-                ) {
-                    Text(
-                        text = "${illust.page_count}P",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White,
-                    )
+                        Text(
+                            text = formatCount(bookmarks),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White,
+                        )
+                    }
+                }
+                if (illust.page_count > 1) {
+                    Box(
+                        modifier = Modifier
+                            .background(
+                                color = MaterialTheme.colorScheme.primaryContainer
+                                    .copy(alpha = 0.90f),
+                                shape = CircleShape,
+                            )
+                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = "${illust.page_count}P",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
                 }
             }
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                    .padding(horizontal = 18.dp, vertical = 9.dp),
+                horizontalAlignment = Alignment.Start,
             ) {
                 Text(
                     text = illust.title.orEmpty(),
@@ -182,13 +228,33 @@ fun IllustCard(
                 )
                 val author = illust.user?.name.orEmpty()
                 if (author.isNotEmpty()) {
-                    Text(
-                        text = author,
-                        style = MaterialTheme.typography.bodyExtraSmall,
-                        color = Color.White.copy(alpha = 0.75f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Row(
+                        modifier = Modifier.padding(top = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        illust.user?.let { user ->
+                            WatchImage(
+                                model = GlideUtil.getHead(user),
+                                modifier = Modifier
+                                    .size(14.dp)
+                                    .clip(CircleShape)
+                                    .border(
+                                        0.5.dp,
+                                        Color.White.copy(alpha = 0.4f),
+                                        CircleShape,
+                                    ),
+                                targetSize = 64,
+                            )
+                        }
+                        Text(
+                            text = author,
+                            style = MaterialTheme.typography.bodyExtraSmall,
+                            color = MaterialTheme.colorScheme.secondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }
@@ -257,4 +323,11 @@ fun WatchTextField(
             },
         )
     }
+}
+
+/** 收藏数缩写：12345 -> 1.2w，1234 -> 1.2k。 */
+private fun formatCount(count: Int): String = when {
+    count >= 10_000 -> String.format(java.util.Locale.US, "%.1fw", count / 10000f)
+    count >= 1_000 -> String.format(java.util.Locale.US, "%.1fk", count / 1000f)
+    else -> count.toString()
 }

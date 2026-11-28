@@ -38,6 +38,7 @@ import androidx.wear.compose.material3.FilledTonalIconButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
+import androidx.wear.compose.material3.ScrollIndicator
 import androidx.wear.compose.material3.Text
 import ceui.lisa.utils.Params
 import ceui.pixiv.api.Client
@@ -100,7 +101,10 @@ fun HomeScreen(
     PagingEffect(listState = listState, state = feed, onLoadMore = loadMore)
 
     AppScaffold {
-        ScreenScaffold(scrollState = listState) { padding ->
+        ScreenScaffold(
+            scrollState = listState,
+            scrollIndicator = { ScrollIndicator(state = listState) },
+        ) { padding ->
             Box(modifier = Modifier.fillMaxSize()) {
                 ScalingLazyColumn(
                     state = listState,
