@@ -3,11 +3,13 @@ package ceui.pixiv.wearos.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -38,6 +40,7 @@ import androidx.wear.compose.material3.Text
 import ceui.lisa.utils.GlideUtil
 import ceui.pixiv.api.model.Illust
 import com.bumptech.glide.Glide
+import com.bumptech.glide.load.DecodeFormat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -59,10 +62,15 @@ fun rememberWatchImage(model: Any?, targetSize: Int = 512): ImageBitmap? {
     val context = LocalContext.current
     var image by remember(model, targetSize) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(model, targetSize) {
+        if (model == null) {
+            image = null
+            return@LaunchedEffect
+        }
         image = withContext(Dispatchers.IO) {
             runCatching {
                 Glide.with(context.applicationContext)
                     .asBitmap()
+                    .format(DecodeFormat.PREFER_RGB_565)
                     .load(model)
                     .override(targetSize, targetSize)
                     .submit()
@@ -98,10 +106,7 @@ fun WatchImage(
 }
 
 /**
- * 列表里的作品卡：整块胶囊图 + 底部压一层渐变写标题。
- *
- * <p>卡片形状直接用 [CardDefaults.shape]（官方 token），图片同样裁成这个形状，
- * 所以它是一块「跟着表盘弧线走的圆角图」，不再是方图。
+ * 列表里的作品卡：大圆角胶囊图 + 右上多图角标 + 底部渐变标题与画师名。
  */
 @Composable
 fun IllustCard(
@@ -120,7 +125,7 @@ fun IllustCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(96.dp),
+                .height(116.dp),
         ) {
             WatchImage(
                 model = if (WatchUiFlags.useLargeThumb) {
@@ -138,21 +143,54 @@ fun IllustCard(
                     .clip(shape)
                     .background(
                         Brush.verticalGradient(
-                            0.45f to Color.Transparent,
-                            1f to Color.Black.copy(alpha = 0.78f),
+                            0.40f to Color.Transparent,
+                            1f to Color.Black.copy(alpha = 0.84f),
                         ),
                     ),
             )
-            Text(
-                text = illust.title.orEmpty(),
-                style = MaterialTheme.typography.titleSmall,
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            if (illust.page_count > 1) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 8.dp, end = 12.dp)
+                        .background(
+                            color = Color.Black.copy(alpha = 0.62f),
+                            shape = CircleShape,
+                        )
+                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = "${illust.page_count}P",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White,
+                    )
+                }
+            }
+            Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
-            )
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = illust.title.orEmpty(),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val author = illust.user?.name.orEmpty()
+                if (author.isNotEmpty()) {
+                    Text(
+                        text = author,
+                        style = MaterialTheme.typography.bodyExtraSmall,
+                        color = Color.White.copy(alpha = 0.75f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }

@@ -2,6 +2,9 @@ package ceui.pixiv.wearos.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
@@ -21,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -61,7 +66,7 @@ fun DetailScreen(
     var detail by remember(illust.id) { mutableStateOf(illust) }
     var bookmarked by remember(illust.id) { mutableStateOf(illust.isBookmarked) }
     var followed by remember(illust.id) { mutableStateOf(illust.user?.is_followed == true) }
-    val tags = remember(illust.id) { illust.tags?.mapNotNull { it?.name }?.take(2).orEmpty() }
+    val tags = remember(detail.id) { detail.tags?.mapNotNull { it?.name }?.take(5).orEmpty() }
 
     LaunchedEffect(illust.id) {
         runCatching { Client.appApi.getIllust(illust.id) }
@@ -138,25 +143,41 @@ fun DetailScreen(
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                 )
-                Text(
-                    text = detail.user?.name.orEmpty() + " · " + pageCount + "P",
-                    style = MaterialTheme.typography.bodyExtraSmall,
-                    color = Color.White.copy(alpha = 0.82f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                Row(
                     modifier = Modifier
-                        .padding(top = 1.dp)
+                        .padding(top = 2.dp)
                         .clickable {
                             val id = detail.user?.id ?: 0L
                             if (id > 0L) {
                                 onOpenArtist(id)
                             }
                         },
-                )
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    detail.user?.let { author ->
+                        WatchImage(
+                            model = GlideUtil.getHead(author),
+                            modifier = Modifier
+                                .size(16.dp)
+                                .clip(CircleShape),
+                            targetSize = 96,
+                        )
+                    }
+                    Text(
+                        text = detail.user?.name.orEmpty() + " · " + pageCount + "P",
+                        style = MaterialTheme.typography.bodyExtraSmall,
+                        color = Color.White.copy(alpha = 0.85f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
 
                 if (tags.isNotEmpty()) {
                     Row(
-                        modifier = Modifier.padding(top = 4.dp),
+                        modifier = Modifier
+                            .padding(top = 4.dp)
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         tags.forEach { tag ->
@@ -184,7 +205,13 @@ fun DetailScreen(
                             val next = !bookmarked
                             bookmarked = next
                             runCatching { PixivActions.setIllustBookmark(detail, next) }
-                                .onFailure { bookmarked = !next }
+                                .onSuccess {
+                                    WatchToastBus.show(if (next) "已收藏" else "已取消收藏")
+                                }
+                                .onFailure {
+                                    bookmarked = !next
+                                    WatchToastBus.show("操作失败")
+                                }
                         },
                         colors = if (bookmarked) {
                             IconButtonDefaults.filledIconButtonColors()
@@ -203,7 +230,12 @@ fun DetailScreen(
                                 followed = next
                                 runCatching {
                                     PixivActions.setUserFollow(userId, next, Params.TYPE_PUBLIC)
-                                }.onFailure { followed = !next }
+                                }.onSuccess {
+                                    WatchToastBus.show(if (next) "已关注画师" else "已取消关注")
+                                }.onFailure {
+                                    followed = !next
+                                    WatchToastBus.show("操作失败")
+                                }
                             }
                         },
                         colors = if (followed) {
