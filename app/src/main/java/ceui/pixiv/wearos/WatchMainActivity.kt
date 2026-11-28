@@ -3,11 +3,7 @@ package ceui.pixiv.wearos
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
-import android.widget.ImageView
-import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
@@ -15,20 +11,14 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import ceui.lisa.R
 import ceui.lisa.activities.BaseActivity
-import ceui.lisa.activities.SearchActivity
 import ceui.lisa.activities.TemplateActivity
-import ceui.lisa.activities.VActivity
-import ceui.lisa.core.Container
-import ceui.lisa.core.PageData
-import ceui.lisa.utils.GlideUtil
 import ceui.lisa.utils.Params
 import ceui.pixiv.session.SessionManager
 import ceui.pixiv.api.Client
 import ceui.pixiv.api.model.Illust
 import ceui.pixiv.ui.navigation.TemplateRoute
-import com.bumptech.glide.Glide
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import java.util.UUID
 
 /**
  * Wear OS 主界面 · Material 3 纯黑圆屏。
@@ -50,15 +40,16 @@ import java.util.UUID
  */
 class WatchMainActivity : AppCompatActivity() {
 
-    private enum class Source { RECOMMEND, RANK, FOLLOW }
+    private enum class Source { RECOMMEND, RANK, FOLLOW, BOOKMARK }
 
     private lateinit var feed: RecyclerView
     private lateinit var status: TextView
     private lateinit var ring: AnnularSectorRingView
 
-    private val adapter = IllustCardAdapter()
+    private val adapter = WatchIllustAdapter { illust -> openDetail(illust) }
     private var currentSource = Source.RECOMMEND
     private var loading = false
+    private var loadJob: Job? = null
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(BaseActivity.applyWatchUiScale(newBase))
@@ -95,34 +86,48 @@ class WatchMainActivity : AppCompatActivity() {
 
     /** 8 等分圆环：12 点起顺时针，覆盖浏览 / 工具两类入口。 */
     private fun installRing() {
+        // 每个扇区回调都包一层：任何一个源崩了都只影响那一次点击，不能带走整个主线程
+        val safe: (String, Runnable) -> Unit = { _, action -> action.run() }
         ring.addItem(R.drawable.ic_baseline_star_24, "推荐") { load(Source.RECOMMEND) }
         ring.addItem(R.drawable.ic_collections_black_24dp, "排行") { load(Source.RANK) }
         ring.addItem(R.drawable.ic_setcat_person, "关注") { load(Source.FOLLOW) }
         ring.addItem(R.drawable.ic_setcat_photo, "以图搜图") { openRoute(TemplateRoute.REVERSE_IMAGE_SEARCH) }
         ring.addItem(R.drawable.ic_setcat_search, "搜索") {
-            startActivity(Intent(this, SearchActivity::class.java))
+            runCatching { startActivity(Intent(this, WatchSearchActivity::class.java)) }
         }
         ring.addItem(R.drawable.ic_more_vert_black_24dp, "设置") { openRoute(TemplateRoute.SETTINGS) }
-        ring.addItem(R.drawable.ic_like_heart_fill, "收藏") { openRoute(TemplateRoute.ILLUST_BOOKMARKS) }
+        ring.addItem(R.drawable.ic_like_heart_fill, "收藏") { load(Source.BOOKMARK) }
         ring.addItem(R.drawable.ic_setcat_photo, "刷新") { load(currentSource) }
         ring.setSelectedIndex(0)
     }
 
     private fun openRoute(route: TemplateRoute) {
-        startActivity(Intent(this, TemplateActivity::class.java).apply {
-            putExtra(TemplateActivity.EXTRA_FRAGMENT, route.key)
-            putExtra("hideStatusBar", false)
-        })
+        runCatching {
+            startActivity(Intent(this, TemplateActivity::class.java).apply {
+                putExtra(TemplateActivity.EXTRA_FRAGMENT, route.key)
+                putExtra("hideStatusBar", false)
+            })
+        }
+    }
+
+    override fun onDestroy() {
+        loadJob?.cancel()
+        loadJob = null
+        // 提示浮层可能还挂在这个 Activity 的 content 上，先撤掉再走
+        runCatching { WatchToast.cancel() }
+        super.onDestroy()
     }
 
     private fun load(source: Source) {
-        if (loading) return
+        if (loading || isFinishing || isDestroyed) return
         loading = true
         currentSource = source
         if (adapter.itemCount == 0) {
-            showStatus(getString(R.string.loading_text))
+            showStatusQuietly(getString(R.string.loading_text))
         }
-        lifecycleScope.launch {
+        // 每次切换源都取消上一次请求：快速连点扇区时不会出现「后发先至」把列表刷成旧源。
+        loadJob?.cancel()
+        loadJob = lifecycleScope.launch {
             val result = runCatching {
                 when (source) {
                     Source.RECOMMEND -> {
@@ -131,84 +136,50 @@ class WatchMainActivity : AppCompatActivity() {
                     }
                     Source.RANK -> Client.appApi.getRankingIllusts("day").illusts
                     Source.FOLLOW -> Client.appApi.getFollowingIllusts(Params.TYPE_ALL).illusts
+                    Source.BOOKMARK -> Client.appApi.getUserBookmarkedIllusts(
+                        SessionManager.loggedInUid, Params.TYPE_PUBLIC,
+                    ).illusts
                 }
             }
             loading = false
+            if (isFinishing || isDestroyed) return@launch
             result.onSuccess { list ->
-                val items = list.distinctBy { it.id }
+                val items = runCatching { list.distinctBy { it.id } }.getOrDefault(emptyList())
                 adapter.submit(items)
                 if (items.isEmpty()) {
-                    showStatus(getString(R.string.empty_list_2))
+                    showStatusQuietly(getString(R.string.empty_list_2))
                 } else {
                     hideStatus()
                     feed.scrollToPosition(0)
                 }
             }.onFailure {
+                // 网络异常 / 401 都落这里：给一句中文提示，不弹 toast、不抛
                 if (adapter.itemCount == 0) {
-                    showStatus(getString(R.string.empty_list_3))
+                    showStatusQuietly(getString(R.string.empty_list_3))
                 }
             }
         }
     }
 
-    private fun showStatus(text: String) {
-        status.text = text
-        status.visibility = View.VISIBLE
+    /** UI 写入统一走这里：Activity 已销毁 / 视图已 detach 时静默丢弃，避免任何 BadToken 类崩溃。 */
+    private fun showStatusQuietly(text: String) {
+        if (isFinishing || isDestroyed) return
+        runCatching {
+            status.text = text
+            status.visibility = View.VISIBLE
+        }
     }
 
+    private fun showStatus(text: String) = showStatusQuietly(text)
+
     private fun hideStatus() {
-        status.visibility = View.GONE
+        if (isFinishing || isDestroyed) return
+        runCatching { status.visibility = View.GONE }
     }
 
     private fun openDetail(illust: Illust) {
-        val sessionUuid = UUID.randomUUID().toString()
-        val list = adapter.items()
-        val position = list.indexOfFirst { it.id == illust.id }.coerceAtLeast(0)
-        Container.get().addPageToMap(PageData(sessionUuid, null, list))
-        startActivity(Intent(this, VActivity::class.java).apply {
-            putExtra(Params.POSITION, position)
-            putExtra(Params.PAGE_UUID, sessionUuid)
-        })
+        runCatching { startActivity(WatchDetailActivity.intent(this, illust)) }
+            .onFailure { t -> android.util.Log.w("WatchMain", "openDetail failed", t) }
     }
 
-    // ── 适配器 ────────────────────────────────────────────────────────────
-
-    private inner class IllustCardAdapter : RecyclerView.Adapter<IllustCardAdapter.Holder>() {
-
-        private val data = ArrayList<Illust>()
-
-        fun items(): List<Illust> = ArrayList(data)
-
-        fun submit(list: List<Illust>) {
-            data.clear()
-            data.addAll(list)
-            notifyDataSetChanged()
-        }
-
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-            val view = LayoutInflater.from(parent.context)
-                .inflate(R.layout.cell_watch_illust, parent, false)
-            return Holder(view)
-        }
-
-        override fun getItemCount(): Int = data.size
-
-        override fun onBindViewHolder(holder: Holder, position: Int) {
-            holder.bind(data[position])
-        }
-
-        inner class Holder(itemView: View) : RecyclerView.ViewHolder(itemView) {
-            private val image: ImageView = itemView.findViewById(R.id.card_image)
-            private val title: TextView = itemView.findViewById(R.id.card_title)
-
-            fun bind(illust: Illust) {
-                title.text = illust.title.orEmpty()
-                Glide.with(image)
-                    .load(GlideUtil.getMediumImg(illust))
-                    .centerCrop()
-                    .into(image)
-                itemView.setOnClickListener { openDetail(illust) }
-            }
-        }
-    }
 }
