@@ -354,7 +354,8 @@ dependencies {
     implementation libs.activityCompose
     implementation libs.wearComposeMaterial3
     implementation libs.wearComposeFoundation
-    implementation libs.coilCompose
+    // 图片加载统一走 Glide（pixiv 的 Referer/UA 头、代理链、RGB_565 内存策略都已经配好），
+    // 不引 Coil：换库等于把整套图片头与缓存策略再抄一遍。
     implementation libs.androidxConstraintLayout
     implementation libs.androidxRecyclerView
     implementation libs.androidxSwipeRefreshLayout
