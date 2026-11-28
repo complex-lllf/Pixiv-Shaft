@@ -265,10 +265,10 @@ object AppUpdateChecker {
     fun isVersionTag(tag: String): Boolean = GitHubFeedParser.isVersionTag(tag)
 
     fun shouldAutoCheck(): Boolean {
-        if (BuildConfig.IS_LITE) return false
-        val mmkv = MMKV.defaultMMKV()
-        val lastCheck = mmkv.decodeLong(KEY_LAST_CHECK_TIME, 0L)
-        return System.currentTimeMillis() - lastCheck > CHECK_INTERVAL_MS
+        // Wear OS：关掉一切自动检查更新。原逻辑按 12h 间隔打 GitHub API / RSS，
+        // 在手表上等于「每隔半天后台拉一次 HTTP 并唤醒进程」，是待机耗电的固定开销。
+        // 手动入口（「关于」页点按钮）保留，用户主动点才发请求。
+        return false
     }
 
     fun markChecked() {

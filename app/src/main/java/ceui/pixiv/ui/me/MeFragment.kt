@@ -219,9 +219,8 @@ class MeFragment : Fragment(R.layout.fragment_me) {
             title = R.string.string_318,
             entries = listOf(
                 Entry(R.string.string_319, R.id.illust_star),
-                Entry(R.string.string_320, R.id.novel_star),
+                // Wear OS：小说（收藏 / 标记）入口移除，小说模块已置为 stub。
                 Entry(R.string.watchlist, R.id.watchlist),
-                Entry(R.string.core_string_novel_marker, R.id.novel_markers),
                 Entry(R.string.string_321, R.id.follow_user),
             ),
         )
@@ -239,8 +238,7 @@ class MeFragment : Fragment(R.layout.fragment_me) {
         val others = Section(
             title = R.string.the_others,
             entries = listOf(
-                Entry(R.string.string_ai_upscale_standalone, R.id.nav_ai_upscale),
-                Entry(R.string.local_manga_translate_entry, R.id.nav_local_manga_translate),
+                // Wear OS：AI 超分 / 本地漫画翻译入口移除；「以图搜图」保留。
                 Entry(R.string.search_image_origin, R.id.nav_reverse),
                 Entry(R.string.latest_work, R.id.nav_new_work),
                 Entry(R.string.referral_entry, R.id.nav_referral_plan),
@@ -255,9 +253,8 @@ class MeFragment : Fragment(R.layout.fragment_me) {
         //   google play 渠道为合规起见整段不出现,且服务端依赖入口(站长推荐 / 操作记录)在任何 google build 都不展示。
         val isLite = BuildConfig.IS_LITE
         if (!(isLite && !BuildConfig.DEBUG)) {
-            val experimentalEntries = mutableListOf(
-                Entry(R.string.local_novel_entry, R.id.nav_local_novel),
-            )
+            // Wear OS：本地小说入口移除，试验性分区从这里开始可能就是空的。
+            val experimentalEntries = mutableListOf<Entry>()
             // 站长推荐 / 操作记录:非 google 渠道常驻(release 也放出);google flavor 合规起见不展示。
             if (!isLite) {
                 experimentalEntries += listOf(

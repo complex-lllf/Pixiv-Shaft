@@ -74,6 +74,8 @@ internal object DeviceTransfer {
         onProgress: (Int) -> Unit,
         onRemoteRestore: suspend () -> Unit,
     ) = withSockets { sockets ->
+        // Wear OS：扫码换机迁移已裁剪（局域网 Socket 配对整体停用）。
+        throw Failure(Error.STATUS_UNKNOWN)
         checkAccount(uid)
         val (peer, input, output) = sockets.withDeadline(COMPLETE_TIMEOUT) {
             val connection = pair(context, uid, sockets, onPair)
@@ -234,6 +236,8 @@ internal object DeviceTransfer {
         onProgress: (Int) -> Unit,
         onRestoring: suspend () -> Unit,
     ) = withSockets { sockets ->
+        // Wear OS：扫码换机迁移已裁剪（局域网 Socket 配对整体停用）。
+        throw Failure(Error.STATUS_UNKNOWN)
         checkAccount(uid)
         withPayload(context) { payload, writer ->
             val output = sockets.withDeadline(COMPLETE_TIMEOUT) {

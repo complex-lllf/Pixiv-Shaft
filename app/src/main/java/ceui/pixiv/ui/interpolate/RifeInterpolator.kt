@@ -70,6 +70,8 @@ object RifeInterpolator {
 
     /** 模型在位 + 二进制在位,可以补。 */
     fun isAvailable(context: Context): Boolean {
+        // Wear OS: RIFE 补帧（librife_ncnn.so）已裁剪，永远视为不可用。
+        if (ceui.pixiv.wearos.WearOsConfig.LOCAL_AI_ENABLED.not()) return false
         if (!RifeModelManager.isModelReady(context, RifeModel.RIFE_V4_6)) return false
         return File(context.applicationInfo.nativeLibraryDir, EXECUTABLE).exists()
     }
@@ -147,6 +149,8 @@ object RifeInterpolator {
         isActive: () -> Boolean = { true },
         onProgress: (Int) -> Unit = {},
     ): Result? {
+        // Wear OS: 端侧补帧已裁剪，直接回到调用方的「无补帧」分支（逐帧播放 / 静态封面）。
+        if (ceui.pixiv.wearos.WearOsConfig.LOCAL_AI_ENABLED.not()) return null
         val frames = (unzipFolder.listFiles() ?: emptyArray())
             .filter { it.isFile }
             .sortedBy { it.nameWithoutExtension.toIntOrNull() ?: Int.MAX_VALUE }

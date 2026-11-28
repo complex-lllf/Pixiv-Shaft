@@ -189,6 +189,9 @@ class ComicTextDetector {
         confThreshold: Float = DEFAULT_CONF_THRESHOLD,
         iouThreshold: Float = DEFAULT_IOU_THRESHOLD,
     ): DetectionResult {
+        // Wear OS: 端侧漫画文本检测（ONNX ComicTextDetector）已裁剪，返回空检测结果，
+        // 调用方走 fallback 路径（整页/选区翻译）。
+        if (ceui.pixiv.wearos.WearOsConfig.LOCAL_AI_ENABLED.not()) return DetectionResult(emptyList(), null)
         coroutineContext.ensureActive()
         return lock.read { detectLocked(bitmap, confThreshold, iouThreshold) }
     }

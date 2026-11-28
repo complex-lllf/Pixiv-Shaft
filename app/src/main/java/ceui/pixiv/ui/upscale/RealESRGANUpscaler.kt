@@ -51,6 +51,8 @@ object NcnnUpscaler {
         model: UpscaleModel = UpscaleModel.REAL_ESRGAN,
         onProgress: ((percent: Float, etaSeconds: Float) -> Unit)? = null
     ): File? = withContext(Dispatchers.IO) {
+        // Wear OS：端侧超分（librealsr_ncnn.so）已裁剪，不再解压模型、不再起 native 进程。
+        if (ceui.pixiv.wearos.WearOsConfig.LOCAL_AI_ENABLED.not()) return@withContext null
         val tag = model.displayName
 
         try {

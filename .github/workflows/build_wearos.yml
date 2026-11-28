@@ -1,0 +1,84 @@
+name: Build WearOS APK
+
+# Wear OS 裁剪分支专用流水线：
+# - push 到 wearos-mod 就出包，方便表上装机迭代；
+# - workflow_dispatch 手动触发，用于改完不提交直接验证。
+# 与主仓 .github/workflows/gradle.yml（拉满单测 + lint + R8 release）刻意分开：
+# 这条只要求「编译通过、能装能跑」，失败时日志聚焦在编译错误本身。
+on:
+  push:
+    branches:
+      - wearos-mod
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # AGP 9 的 R8/KSP/CMake 峰值需要 4G 以上；runner 有 16G，给足避免 daemon 被 OOM 杀掉。
+  GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+
+jobs:
+  build-wearos:
+    name: Assemble debug (Wear OS)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: 'true'
+          fetch-depth: 1
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          # 分支代码里的 Gradle 版本由 wrapper 决定，这里不要覆盖。
+          cache-read-only: false
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      # 编译前把仓库自带的构建约束打印出来，出问题一眼能看出跑的是哪套版本组合。
+      - name: Show toolchain versions
+        run: |
+          java -version
+          ./gradlew --version
+
+      # 只要 debug 包：release 走 R8 + 签名，Wear OS 装机验证用不到，也省掉 10 分钟。
+      - name: Assemble debug
+        run: ./gradlew assembleDebug --stacktrace
+
+      # 构建产物可能落在两个位置，取决于是否带 productFlavor：
+      #   - 无 flavor：app/build/outputs/apk/debug/*.apk
+      #   - 有 flavor（本仓 google / github 两个渠道）：app/build/outputs/apk/<flavor>/debug/*.apk
+      # 两条都收，避免「产物明明生成了却报 No files were found」。
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pixiv-Shaft-WearOS
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/*/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      # 失败时把编译日志也带出来，省得再点进 run 页面翻。
+      - name: Upload build reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pixiv-Shaft-WearOS-build-logs
+          path: |
+            **/build/reports/
+            app/build/outputs/logs/
+          if-no-files-found: ignore
+          retention-days: 7

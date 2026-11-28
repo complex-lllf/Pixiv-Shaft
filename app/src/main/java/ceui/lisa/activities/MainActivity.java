@@ -1172,7 +1172,6 @@ public class MainActivity extends BaseActivity<ActivityCoverBinding>
                 R.string.drawer_section_mine,
                 new DrawerEntry[] {
                     new DrawerEntry(R.id.illust_star, R.string.string_319),
-                    new DrawerEntry(R.id.novel_star, R.string.string_320),
                     new DrawerEntry(R.id.watch_later, R.string.watch_later),
                     new DrawerEntry(R.id.nav_artlists, R.string.artlist_mine_title),
                     new DrawerEntry(R.id.nav_pinned_tags, R.string.pinned_content),
@@ -1181,7 +1180,6 @@ public class MainActivity extends BaseActivity<ActivityCoverBinding>
                     // 特辑/本月收藏/当前最热),页面和 handler 一直都在——只是没入口,存了看不了。
                     new DrawerEntry(R.id.nav_feature, R.string.string_248),
                     new DrawerEntry(R.id.watchlist, R.string.watchlist),
-                    new DrawerEntry(R.id.novel_markers, R.string.core_string_novel_marker),
                     new DrawerEntry(R.id.follow_user, R.string.string_321),
                     new DrawerEntry(R.id.nav_fans, R.string.string_322),
                 });
@@ -1212,7 +1210,6 @@ public class MainActivity extends BaseActivity<ActivityCoverBinding>
                 R.string.drawer_section_records,
                 new DrawerEntry[] {
                     new DrawerEntry(nav_slideshow, R.string.view_history),
-                    new DrawerEntry(nav_gallery, R.string.download_manager),
                     new DrawerEntry(R.id.nav_snapshot, R.string.snapshot_manager_title),
                     new DrawerEntry(
                             R.id.nav_notifications,
@@ -1227,9 +1224,6 @@ public class MainActivity extends BaseActivity<ActivityCoverBinding>
                 R.string.the_others,
                 new DrawerEntry[] {
                     new DrawerEntry(R.id.nav_manage, R.string.app_settings),
-                    new DrawerEntry(R.id.nav_ai_upscale, R.string.string_ai_upscale_standalone),
-                    new DrawerEntry(
-                            R.id.nav_local_manga_translate, R.string.local_manga_translate_entry),
                     new DrawerEntry(R.id.nav_reverse, R.string.search_image_origin),
                     new DrawerEntry(R.id.nav_share, R.string.about_app),
                 });
@@ -1242,8 +1236,6 @@ public class MainActivity extends BaseActivity<ActivityCoverBinding>
                             R.id.nav_discovery,
                             R.string.string_discovery,
                             experimentalAllowed && discoveryReady),
-                    new DrawerEntry(
-                            R.id.nav_local_novel, R.string.local_novel_entry, experimentalAllowed),
                     new DrawerEntry(
                             R.id.nav_network_test,
                             R.string.nav_network_test_entry,

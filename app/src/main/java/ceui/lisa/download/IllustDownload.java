@@ -114,6 +114,8 @@ public class IllustDownload {
     }
 
     public static void downloadIllustFirstPageWithResolution(Illust illust, String imageResolution) {
+        // Wear OS：原图下载已裁剪（见 WearOsConfig.DOWNLOAD_AND_UGOIRA_ENABLED）。
+        if (!ceui.pixiv.wearos.WearOsConfig.DOWNLOAD_AND_UGOIRA_ENABLED) return;
         // 同上:gif 走 downloadGif,避免 buildDownloadItem 返 null → addTask(null) NPE。
         if (illust.isGif()) {
             downloadGif(illust);
@@ -130,6 +132,8 @@ public class IllustDownload {
     }
 
     public static void downloadIllustCertainPage(Illust illust, int index, BaseActivity<?> activity) {
+        // Wear OS：单页原图下载已裁剪。
+        if (!ceui.pixiv.wearos.WearOsConfig.DOWNLOAD_AND_UGOIRA_ENABLED) return;
         check(activity, () -> {
             if (illust.getPage_count() == 1) {
                 // index!=0 时不合理
@@ -163,6 +167,8 @@ public class IllustDownload {
     }
 
     public static void downloadIllustAllPages(Illust illust) {
+        // Wear OS：批量下载已裁剪。
+        if (!ceui.pixiv.wearos.WearOsConfig.DOWNLOAD_AND_UGOIRA_ENABLED) return;
         downloadIllustAllPagesWithResolution(illust, Params.IMAGE_RESOLUTION_ORIGINAL);
     }
 
@@ -175,6 +181,8 @@ public class IllustDownload {
      * 单图还会掉进不带分辨率的 downloadIllustFirstPage,把用户选的分辨率悄悄换回原图。
      */
     public static void downloadIllustAllPagesWithResolution(Illust illust, String imageResolution) {
+        // Wear OS：批量下载已裁剪。
+        if (!ceui.pixiv.wearos.WearOsConfig.DOWNLOAD_AND_UGOIRA_ENABLED) return;
         // issue #569: 精简/网页来源的 bean(如「按 Tag 筛选」列表项)没有 meta_pages/meta_single_page,
         // 直接下载多图只会拿到封面、原图也取不到。先回 v1/illust/detail 拉完整版再下;
         // 拉取失败则降级用现有数据(已加空值兜底,不会崩)。
@@ -256,6 +264,8 @@ public class IllustDownload {
     }
 
     public static void downloadGif(Illust illustsBean){
+        // Wear OS：动图（ugoira）下载已裁剪，详情页只展示静态封面。
+        if (!ceui.pixiv.wearos.WearOsConfig.DOWNLOAD_AND_UGOIRA_ENABLED) return;
         if(!illustsBean.isGif()){
             return;
         }

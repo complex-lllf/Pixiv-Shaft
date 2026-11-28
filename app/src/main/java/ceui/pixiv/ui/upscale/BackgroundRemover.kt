@@ -36,6 +36,8 @@ object BackgroundRemover {
         model: RembgModel = RembgModel.U2NETP,
         onProgress: ((percent: Float) -> Unit)? = null
     ): File? = withContext(Dispatchers.IO) {
+        // Wear OS：AI 抠图（librembg_ncnn.so）已裁剪。
+        if (ceui.pixiv.wearos.WearOsConfig.LOCAL_AI_ENABLED.not()) return@withContext null
         try {
             // Cache key includes model name
             val hash = md5(inputFile)

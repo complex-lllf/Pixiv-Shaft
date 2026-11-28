@@ -556,7 +556,9 @@ class UgoiraPlayerView @JvmOverloads constructor(
         if (!playbackActive) loadPreview(illust)
         // 关闭自动播放时，按钮在预加载（view 创建）阶段就显示，不依赖页面激活；
         // 左右切入时按钮跟着页面一起进来，不会中途闪现；无论是否点过播放都显示。
-        if (!playbackActive && !Shaft.sSettings.isAutoPlayUgoira) {
+        // Wear OS：帧合成已裁剪 —— 只留静态封面，既不给播放按钮也不自动起播。
+        if (!playbackActive && !Shaft.sSettings.isAutoPlayUgoira
+                && ceui.pixiv.wearos.WearOsConfig.DOWNLOAD_AND_UGOIRA_ENABLED) {
             showPlayButton()
         }
 
@@ -569,7 +571,10 @@ class UgoiraPlayerView @JvmOverloads constructor(
             pausePlayback()
             startLoad(owner, illust)
         }
-        resumePlayback()
+        // Wear OS：不自动起播（起播会下载 zip + 解帧 + 编码，是手表上最重的路径）。
+        if (ceui.pixiv.wearos.WearOsConfig.DOWNLOAD_AND_UGOIRA_ENABLED) {
+            resumePlayback()
+        }
     }
 
     /** RecyclerView attach/detach 比 recycle 更及时：刚滚出屏幕就停，不等 holder 进回收池。 */

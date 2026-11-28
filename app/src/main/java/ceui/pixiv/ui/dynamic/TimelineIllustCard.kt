@@ -100,7 +100,7 @@ fun timelineIllustRenderer(
             // new 一份 GridLayoutManager + GridImageAdapter 塞进内嵌 RecyclerView——fling 时每张
             // 多图卡都要重建一遍适配器，纯浪费。这里只在 bind 时改 spanCount + 换数据。
             cell.binding.imageGrid.apply {
-                layoutManager = GridLayoutManager(context, 2)
+                layoutManager = GridLayoutManager(context, 1)
                 addItemDecoration(TimelineGridGapDecoration(DensityUtil.dp2px(GRID_GAP_DP)))
                 // 格子点击等价于点整卡（对齐 legacy 的 gridClick）
                 adapter = TimelineGridAdapter(cell.binding.root) { cell.itemOrNull?.let(handleTap) }

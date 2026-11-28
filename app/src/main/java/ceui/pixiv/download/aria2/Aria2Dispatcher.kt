@@ -28,6 +28,8 @@ object Aria2Dispatcher {
      */
     @JvmStatic
     fun shouldDispatch(item: DownloadItem): Boolean {
+        // Wear OS: Aria2 远程推送已裁剪，永不把任务转发到 NAS。
+        if (ceui.pixiv.wearos.WearOsConfig.DOWNLOAD_AND_UGOIRA_ENABLED.not()) return false
         if (item.illust.isGif()) return false
         return isEnabled()
     }

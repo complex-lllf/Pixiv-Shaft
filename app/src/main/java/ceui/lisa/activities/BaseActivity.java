@@ -44,6 +44,12 @@ public abstract class BaseActivity<Layout extends ViewBinding> extends AppCompat
     protected Layout baseBind;
     protected String className = this.getClass().getSimpleName() + " ";
 
+    /**
+     * 圆屏内接矩形余量比例：圆的内接正方形边长 = 直径 / √2，单边收掉的量是
+     * {@code (1 - 1/√2) / 2 ≈ 0.1464}。见 {@link #applyRoundScreenSafeArea()}。
+     */
+    public static final float ROUND_SCREEN_INSET_RATIO = 0.146f;
+
     public static final int ASK_URI = 42;
     private FeedBack mFeedBack;
     @Nullable
@@ -107,6 +113,8 @@ public abstract class BaseActivity<Layout extends ViewBinding> extends AppCompat
                 ex.printStackTrace();
             }
 
+            // Wear OS 圆屏：内容统一收进表盘内接矩形，纯黑底衬托 AMOLED。
+            applyRoundScreenSafeArea();
             applyToolbarInsets();
             initModel();
             initView();
@@ -136,6 +144,34 @@ public abstract class BaseActivity<Layout extends ViewBinding> extends AppCompat
 
     public boolean hideStatusBar() {
         return false;
+    }
+
+    /**
+     * Wear OS 圆屏「内接安全区」。
+     *
+     * <p>圆表盘会把方屏布局的四角切掉：标题首字、卡片边角、按钮末尾都会被圆形 LCD 吃掉。
+     * 圆的内接正方形边长 = 直径 / √2，所以单边要留出的余量是
+     * {@code (1 - 1/√2) / 2 ≈ 0.146} 倍屏宽（{@link #ROUND_SCREEN_INSET_RATIO}）。
+     * 这里对 {@code android.R.id.content} 加等量 padding，并把底色刷成纯黑，让裁切区和内容
+     * 之间是 AMOLED 不发光区域：不漏字，也不点灯。
+     *
+     * <p>只动 padding / 背景，不消费 WindowInsets，后续 {@link #applyToolbarInsets()} 与各页面
+     * 自己的 insets 分发照常；{@code clipToPadding=false} 保留列表滚到边缘的视觉效果。
+     */
+    protected void applyRoundScreenSafeArea() {
+        try {
+            ViewGroup content = findViewById(android.R.id.content);
+            if (content == null) {
+                return;
+            }
+            int width = getResources().getDisplayMetrics().widthPixels;
+            int inset = (int) (width * ROUND_SCREEN_INSET_RATIO);
+            content.setBackgroundColor(Color.BLACK);
+            content.setClipToPadding(false);
+            content.setPadding(inset, inset, inset, inset);
+        } catch (Throwable t) {
+            t.printStackTrace();
+        }
     }
 
     private void applyToolbarInsets() {

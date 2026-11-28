@@ -356,6 +356,8 @@ class QueueDownloadManager @Inject constructor(@ApplicationContext app: Context)
      */
     @Synchronized
     fun start() {
+        // Wear OS：批量下载队列已裁剪 —— 不起消费循环、不读持久化队列，避免后台唤醒与磁盘 IO。
+        if (ceui.pixiv.wearos.WearOsConfig.DOWNLOAD_AND_UGOIRA_ENABLED.not()) return
         // 桥放在主循环判活之前：桥单独死掉时也要能被拉起来。
         startBridge()
         if (loopJob?.isActive == true) return
@@ -976,6 +978,8 @@ class QueueDownloadManager @Inject constructor(@ApplicationContext app: Context)
     // —— 公共 API（被 Fragment / 其他 enqueue 入口调用） ——
 
     fun notifyNewItems() {
+        // Wear OS：批量下载队列已裁剪，入队请求直接丢弃。
+        if (ceui.pixiv.wearos.WearOsConfig.DOWNLOAD_AND_UGOIRA_ENABLED.not()) return
         // 泵可能已经异常终止（见 onLoopFinished）—— 有新的入队就得把它拉起来，
         // 否则这次 tickle 有去无回。
         ensureRunning()
