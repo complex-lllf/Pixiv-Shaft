@@ -26,8 +26,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -111,19 +113,20 @@ fun DetailScreen(
             )
 
             if (pageCount > 1) {
-                Card(
+                Box(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = 40.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    ),
+                        .padding(top = 26.dp)
+                        .background(
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            shape = CircleShape,
+                        )
+                        .padding(horizontal = 12.dp, vertical = 3.dp),
                 ) {
                     Text(
-                        text = "1 / $pageCount",
-                        style = MaterialTheme.typography.labelMedium,
+                        text = "${pageCount}P · 点图看大图",
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
                     )
                 }
             }
@@ -137,7 +140,13 @@ fun DetailScreen(
             ) {
                 Text(
                     text = detail.title.orEmpty(),
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        shadow = Shadow(
+                            color = Color.Black,
+                            offset = Offset(0f, 1f),
+                            blurRadius = 6f,
+                        ),
+                    ),
                     color = Color.White,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -166,8 +175,14 @@ fun DetailScreen(
                     }
                     Text(
                         text = detail.user?.name.orEmpty() + " · " + pageCount + "P",
-                        style = MaterialTheme.typography.bodyExtraSmall,
-                        color = Color.White.copy(alpha = 0.85f),
+                        style = MaterialTheme.typography.bodyExtraSmall.copy(
+                            shadow = Shadow(
+                                color = Color.Black,
+                                offset = Offset(0f, 1f),
+                                blurRadius = 5f,
+                            ),
+                        ),
+                        color = Color.White.copy(alpha = 0.9f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
