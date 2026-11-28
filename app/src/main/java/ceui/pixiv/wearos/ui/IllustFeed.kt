@@ -31,6 +31,7 @@ import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.material3.ButtonColors
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.Card
+import androidx.wear.compose.material3.CompactButton
 import androidx.wear.compose.material3.CardDefaults
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
@@ -224,3 +225,23 @@ fun selectedButtonColors(selected: Boolean): ButtonColors =
     } else {
         ButtonDefaults.filledTonalButtonColors()
     }
+
+/**
+ * 列表顶部的返回行。
+ *
+ * <p>`ScreenScaffold` 的 `EdgeButton` 只在列表滚到底时才完整升起，所以二级页面在**刚进来**的
+ * 那一眼是没有返回键的。顶部再放一颗始终可见的返回胶囊，避免用户找不到出口。
+ */
+@Composable
+fun BackRow(onBack: () -> Unit, label: String = "返回") {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CompactButton(
+            onClick = onBack,
+            label = { Text(label) },
+        )
+    }
+}

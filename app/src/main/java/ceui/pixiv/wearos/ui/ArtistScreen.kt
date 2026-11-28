@@ -97,6 +97,8 @@ fun ArtistScreen(
             },
         ) { padding ->
             ScalingLazyColumn(state = listState, autoCentering = null, contentPadding = watchContentPadding(padding)) {
+                item { BackRow(onBack) }
+
                 illustFeed(
                     state = feed,
                     onOpenDetail = onOpenDetail,
