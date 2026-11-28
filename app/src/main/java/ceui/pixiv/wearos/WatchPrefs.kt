@@ -15,6 +15,8 @@ object WatchPrefs {
     private const val KEY_THUMB_LARGE = "watch_thumb_large"
     private const val KEY_HIDE_R18 = "watch_hide_r18"
     private const val KEY_SEARCH_HISTORY = "watch_search_history"
+    private const val KEY_PROXY_ENABLED = "watch_local_proxy_enabled"
+    private const val KEY_PROXY_ADDRESS = "watch_local_proxy_address"
     private const val MAX_HISTORY = 8
 
     private val store: MMKV get() = MMKV.defaultMMKV()
@@ -31,6 +33,20 @@ object WatchPrefs {
         get() = runCatching { store.decodeBool(KEY_HIDE_R18, true) }.getOrDefault(true)
         set(value) {
             runCatching { store.encode(KEY_HIDE_R18, value) }
+        }
+
+    /** 应用内网络代理总开关：开启后所有请求走 [proxyAddress]（host:port）。 */
+    var localProxyEnabled: Boolean
+        get() = runCatching { store.decodeBool(KEY_PROXY_ENABLED, false) }.getOrDefault(false)
+        set(value) {
+            runCatching { store.encode(KEY_PROXY_ENABLED, value) }
+        }
+
+    /** 代理地址，形如 `127.0.0.1:7890`（也支持局域网里的手机/电脑）。 */
+    var localProxyAddress: String
+        get() = runCatching { store.decodeString(KEY_PROXY_ADDRESS, "") }.getOrDefault("")
+        set(value) {
+            runCatching { store.encode(KEY_PROXY_ADDRESS, value.trim()) }
         }
 
     fun searchHistory(): List<String> =

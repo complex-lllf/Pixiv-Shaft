@@ -47,7 +47,8 @@ public class Retro {
     }
 
     private static OkHttpClient.Builder applyDirectConnect(OkHttpClient.Builder before, boolean enable) {
-        if (enable && Shaft.sSettings.isDirectConnect()) {
+        // 本地代理开启时直连让位：Cronet 自己管连接，会把代理绕过。
+        if (enable && Shaft.sSettings.isDirectConnect() && !ceui.pixiv.wearos.WatchLocalProxy.isActive()) {
             CronetInterceptor.installOn(before, Shaft.getContext());
         }
         return before;
@@ -123,8 +124,11 @@ public class Retro {
         // 公共 builder：只放公共 DNS 与协议；各业务链路的超时由各自 Timeouts 类设置。
         // app-api/oauth/www/comic 系统 DNS 只保留 IPv4（官方单 A 记录，IPv6 多为污染）；
         // 其它 host（含 PxveAPI 代理域名）由 IPv4OnlyDns 原样放行。
-        return new OkHttpClient.Builder()
+        OkHttpClient.Builder builder = new OkHttpClient.Builder()
                 .dns(IPv4OnlyDns.INSTANCE)
                 .protocols(Collections.singletonList(Protocol.HTTP_1_1));
+        // 手表端「本地代理」：开启后所有请求走 host:port（见 ceui.pixiv.wearos.WatchLocalProxy）。
+        ceui.pixiv.wearos.WatchLocalProxy.applyTo(builder);
+        return builder;
     }
 }
