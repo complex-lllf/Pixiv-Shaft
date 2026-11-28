@@ -44,7 +44,7 @@ object WatchPrefs {
 
     /** 代理地址，形如 `127.0.0.1:7890`（也支持局域网里的手机/电脑）。 */
     var localProxyAddress: String
-        get() = runCatching { store.decodeString(KEY_PROXY_ADDRESS, "") }.getOrDefault("")
+        get() = runCatching { store.decodeString(KEY_PROXY_ADDRESS, "") }.getOrNull().orEmpty()
         set(value) {
             runCatching { store.encode(KEY_PROXY_ADDRESS, value.trim()) }
         }
