@@ -38,10 +38,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
@@ -134,7 +136,8 @@ fun HomeScreen(
         scope.launch { loadFeed(feed, state.source, state.rankMode, reset = false) }
     }
 
-    val pullThresholdPx = remember(density) { with(density) { 52.dp.toPx() } }
+    val pullThresholdPx = remember(density) { with(density) { 40.dp.toPx() } }
+    val haptic = LocalHapticFeedback.current
     val currentRefresh by rememberUpdatedState(newValue = refresh)
 
     val nestedScrollConnection = remember(hideThresholdPx, showThresholdPx, pullThresholdPx) {
@@ -142,43 +145,40 @@ fun HomeScreen(
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 val dy = available.y
                 if (dy < 0f) {
+                    // 手指往上滑：顶栏收起
                     scrollAccum = if (scrollAccum < 0f) scrollAccum + dy else dy
                     if (scrollAccum <= -hideThresholdPx && !isAtTop) {
                         showTopBar = false
                     }
-                } else if (dy > 0f) {
-                    scrollAccum = if (scrollAccum > 0f) scrollAccum + dy else dy
-                    if (scrollAccum >= showThresholdPx) {
-                        showTopBar = true
+                    pullDistance = 0f
+                    return Offset.Zero
+                }
+                if (dy == 0f) {
+                    return Offset.Zero
+                }
+
+                // 手指往下拉：先把顶栏呼出来
+                scrollAccum = if (scrollAccum > 0f) scrollAccum + dy else dy
+                if (scrollAccum >= showThresholdPx) {
+                    showTopBar = true
+                }
+
+                // 列表已经在最顶部，还继续往下拉 = 刷新手势。
+                // 必须在这里把滚动量**消费掉**：交给 ScalingLazyColumn 的话它自己会吃掉，
+                // onPostScroll 里就永远看不到这段位移（实测下拉无反应的根因）。
+                if (source == NestedScrollSource.UserInput && isAtTop && !pullRefreshing) {
+                    pullDistance = (pullDistance + dy).coerceAtMost(pullThresholdPx * 1.4f)
+                    if (pullDistance >= pullThresholdPx) {
+                        pullDistance = 0f
+                        pullRefreshing = true
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        currentRefresh()
                     }
+                    return Offset(0f, dy)
                 }
                 return Offset.Zero
             }
 
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource,
-            ): Offset {
-                // 列表已经拉到头、手指还在往下拉 → 累计到阈值就刷新。
-                if (source == NestedScrollSource.UserInput) {
-                    val leftover = available.y
-                    if (leftover > 0f) {
-                        if (!isAtTop) {
-                            return Offset.Zero
-                        }
-                        pullDistance = (pullDistance + leftover).coerceAtMost(pullThresholdPx * 1.6f)
-                        if (pullDistance >= pullThresholdPx && !pullRefreshing) {
-                            pullDistance = 0f
-                            pullRefreshing = true
-                            currentRefresh()
-                        }
-                    } else if (leftover < 0f) {
-                        pullDistance = 0f
-                    }
-                }
-                return Offset.Zero
-            }
         }
     }
 
@@ -258,7 +258,7 @@ fun HomeScreen(
                     )
                 }
 
-                if (feed.loading && feed.loadedOnce) {
+                if (pullDistance > 0f || (feed.loading && feed.loadedOnce)) {
                     CircularProgressIndicator(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
