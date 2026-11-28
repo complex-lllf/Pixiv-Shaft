@@ -5,11 +5,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.runtime.Composable
@@ -25,10 +27,10 @@ import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.AppScaffold
-import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.CompactButton
-import androidx.wear.compose.material3.EdgeButton
+import androidx.wear.compose.material3.FilledTonalIconButton
 import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.IconButtonDefaults
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
@@ -54,11 +56,7 @@ class HomeState {
 }
 
 /**
- * 首页 · Wear M3 `AppScaffold` + `ScreenScaffold` + `ScalingLazyColumn`。
- *
- * <p>`ScalingLazyColumn` 会在条目靠近表盘上下圆弧时自动等比缩小并淡出，右侧的弧形
- * `ScrollIndicator` 由 `ScreenScaffold` 默认提供；底部贴弧 `EdgeButton` 是这块表上最顺手的
- * 主操作位。顶部来源栏内收 24dp，按钮只用 `CompactButton`，不会顶到左右圆角。
+ * 首页 · 顶部常驻 6 键紧凑操作栏（推荐/排行/关注/收藏 + 搜索 + 我的）+ 弧形缩放列表。
  */
 @Composable
 fun HomeScreen(
@@ -82,14 +80,7 @@ fun HomeScreen(
     PagingEffect(listState = listState, state = feed, onLoadMore = loadMore)
 
     AppScaffold {
-        ScreenScaffold(
-            scrollState = listState,
-            edgeButton = {
-                EdgeButton(onClick = onOpenSearch) {
-                    Text("搜索")
-                }
-            },
-        ) { padding ->
+        ScreenScaffold(scrollState = listState) { padding ->
             ScalingLazyColumn(
                 state = listState,
                 contentPadding = watchContentPadding(padding),
@@ -101,12 +92,15 @@ fun HomeScreen(
                         SourceHeader(
                             current = state.source,
                             onPick = { picked -> state.source = picked },
+                            onSearch = onOpenSearch,
                             onProfile = onOpenProfile,
                         )
                     },
                     footer = {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 16.dp),
                             horizontalArrangement = Arrangement.Center,
                         ) {
                             if (!feed.finished) {
@@ -129,12 +123,13 @@ fun HomeScreen(
 private fun SourceHeader(
     current: FeedSource,
     onPick: (FeedSource) -> Unit,
+    onSearch: () -> Unit,
     onProfile: () -> Unit,
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 2.dp),
+            .padding(horizontal = 12.dp, vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
@@ -144,20 +139,50 @@ private fun SourceHeader(
         )
         Row(
             modifier = Modifier.padding(top = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             FeedSource.entries.forEach { source ->
-                CompactButton(
+                val selected = source == current
+                FilledTonalIconButton(
                     onClick = { onPick(source) },
-                    icon = { Icon(source.icon, contentDescription = source.label) },
-                    colors = selectedButtonColors(source == current),
+                    modifier = Modifier.size(30.dp),
+                    colors = if (selected) {
+                        IconButtonDefaults.filledIconButtonColors()
+                    } else {
+                        IconButtonDefaults.filledTonalIconButtonColors()
+                    },
+                ) {
+                    Icon(
+                        imageVector = source.icon,
+                        contentDescription = source.label,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+            FilledTonalIconButton(
+                onClick = onSearch,
+                modifier = Modifier.size(30.dp),
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                ),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Search,
+                    contentDescription = "搜索",
+                    modifier = Modifier.size(16.dp),
                 )
             }
-            CompactButton(
+            FilledTonalIconButton(
                 onClick = onProfile,
-                icon = { Icon(Icons.Filled.AccountCircle, contentDescription = "我的") },
-            )
+                modifier = Modifier.size(30.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.AccountCircle,
+                    contentDescription = "我的",
+                    modifier = Modifier.size(16.dp),
+                )
+            }
         }
     }
 }
