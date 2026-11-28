@@ -83,6 +83,7 @@ fun FollowingUsersScreen(
             },
         ) { padding ->
             ScalingLazyColumn(state = listState, autoCentering = null, contentPadding = watchContentPadding(padding)) {
+                item { BackRow(onBack) }
                 item {
                     Text(
                         text = "关注画师",

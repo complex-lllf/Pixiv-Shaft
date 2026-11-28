@@ -114,6 +114,8 @@ fun DetailScreen(
                 autoCentering = null,
                 contentPadding = watchContentPadding(padding, extraHorizontal = 16.dp),
             ) {
+                item { BackRow(onBack) }
+
                 // 1. 顶部预览卡
                 item {
                     val shape = CardDefaults.shape

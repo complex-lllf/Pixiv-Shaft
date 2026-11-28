@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -20,7 +21,6 @@ import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.CompactButton
-import androidx.wear.compose.material3.EdgeButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
@@ -98,14 +98,7 @@ fun SearchScreen(
     PagingEffect(listState = listState, state = feed, onLoadMore = loadMore)
 
     AppScaffold {
-        ScreenScaffold(
-            scrollState = listState,
-            edgeButton = {
-                EdgeButton(onClick = submit) {
-                    Text("搜索")
-                }
-            },
-        ) { padding ->
+        ScreenScaffold(scrollState = listState) { padding ->
             ScalingLazyColumn(
                 state = listState,
                 autoCentering = null,
@@ -126,6 +119,12 @@ fun SearchScreen(
                                     onClick = onBack,
                                     icon = { Icon(Icons.Filled.Close, contentDescription = null) },
                                     label = { Text("返回") },
+                                )
+                                CompactButton(
+                                    onClick = submit,
+                                    colors = ButtonDefaults.buttonColors(),
+                                    icon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                                    label = { Text("搜索") },
                                 )
                             }
                             WatchTextField(

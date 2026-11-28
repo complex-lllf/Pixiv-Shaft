@@ -56,6 +56,7 @@ fun ProfileScreen(
             },
         ) { padding ->
             ScalingLazyColumn(state = listState, autoCentering = null, contentPadding = watchContentPadding(padding)) {
+                item { BackRow(onBack) }
                 item {
                     Column(
                         modifier = Modifier
