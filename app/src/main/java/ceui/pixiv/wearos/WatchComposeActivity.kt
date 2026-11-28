@@ -113,7 +113,7 @@ private fun WatchApp() {
                     is WatchRoute.Detail -> DetailScreen(
                         illust = route.illust,
                         onBack = pop,
-                        onOpenViewer = { push(WatchRoute.Viewer(route.illust)) },
+                        onOpenViewer = { enriched -> push(WatchRoute.Viewer(enriched)) },
                         onOpenArtist = { userId -> push(WatchRoute.Artist(userId)) },
                         onOpenTag = { tag -> push(WatchRoute.Search(tag)) },
                         onOpenRelated = { push(WatchRoute.Related(route.illust.id)) },

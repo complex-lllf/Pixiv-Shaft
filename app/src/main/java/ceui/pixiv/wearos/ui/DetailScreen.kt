@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,38 +39,52 @@ import androidx.wear.compose.material3.Text
 import ceui.lisa.utils.GlideUtil
 import ceui.lisa.utils.Params
 import ceui.pixiv.actions.PixivActions
+import ceui.pixiv.api.Client
 import ceui.pixiv.api.model.Illust
 
 /**
  * 作品详情：整块封面 + 底部信息与操作。
  *
- * <p>点封面进全屏看图页；点画师名进画师主页；点标签直接带着这个词条去搜索页；
- * 有多图和系列时在封面上挂 `1 / N` 胶囊。
+ * <p>进页面时补一次 `/v1/illust/detail`：列表给的是精简 bean，多图作品的 `meta_pages` 常常是
+ * 空的，不补这一步，点进看图页只会重复看到封面同一张图（"只能看第一张"就是它）。
  */
 @Composable
 fun DetailScreen(
     illust: Illust,
     onBack: () -> Unit,
-    onOpenViewer: () -> Unit,
+    onOpenViewer: (Illust) -> Unit,
     onOpenArtist: (Long) -> Unit,
     onOpenTag: (String) -> Unit,
     onOpenRelated: () -> Unit,
     onOpenSeries: (Long) -> Unit,
 ) {
+    var detail by remember(illust.id) { mutableStateOf(illust) }
     var bookmarked by remember(illust.id) { mutableStateOf(illust.isBookmarked) }
     var followed by remember(illust.id) { mutableStateOf(illust.user?.is_followed == true) }
-    val pageCount = if (illust.page_count > 0) illust.page_count else 1
     val tags = remember(illust.id) { illust.tags?.mapNotNull { it?.name }?.take(2).orEmpty() }
+
+    LaunchedEffect(illust.id) {
+        runCatching { Client.appApi.getIllust(illust.id) }
+            .onSuccess { response ->
+                response.illust?.let { full ->
+                    detail = full
+                    bookmarked = full.isBookmarked
+                    followed = full.user?.is_followed == true
+                }
+            }
+    }
+
+    val pageCount = if (detail.page_count > 0) detail.page_count else 1
 
     AppScaffold {
         Box(modifier = Modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clickable(onClick = onOpenViewer),
+                    .clickable { onOpenViewer(detail) },
             ) {
                 WatchImage(
-                    model = GlideUtil.getLargeImage(illust, 0),
+                    model = GlideUtil.getLargeImage(detail, 0),
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
                     targetSize = 1024,
@@ -81,10 +96,11 @@ fun DetailScreen(
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            0f to Color.Black.copy(alpha = 0.45f),
-                            0.35f to Color.Transparent,
-                            0.55f to Color.Transparent,
-                            1f to Color.Black.copy(alpha = 0.92f),
+                            0f to Color.Black.copy(alpha = 0.5f),
+                            0.22f to Color.Transparent,
+                            0.4f to Color.Transparent,
+                            0.58f to Color.Black.copy(alpha = 0.72f),
+                            1f to Color.Black.copy(alpha = 0.96f),
                         ),
                     ),
             )
@@ -93,7 +109,7 @@ fun DetailScreen(
                 Card(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = 34.dp),
+                        .padding(top = 40.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     ),
@@ -111,11 +127,11 @@ fun DetailScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(start = 18.dp, end = 18.dp, bottom = 12.dp),
+                    .padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = illust.title.orEmpty(),
+                    text = detail.title.orEmpty(),
                     style = MaterialTheme.typography.titleSmall,
                     color = Color.White,
                     maxLines = 2,
@@ -123,16 +139,15 @@ fun DetailScreen(
                     textAlign = TextAlign.Center,
                 )
                 Text(
-                    text = illust.user?.name.orEmpty() +
-                        " · " + pageCount + "P",
+                    text = detail.user?.name.orEmpty() + " · " + pageCount + "P",
                     style = MaterialTheme.typography.bodyExtraSmall,
-                    color = Color.White.copy(alpha = 0.8f),
+                    color = Color.White.copy(alpha = 0.82f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
-                        .padding(top = 2.dp)
+                        .padding(top = 1.dp)
                         .clickable {
-                            val id = illust.user?.id ?: 0L
+                            val id = detail.user?.id ?: 0L
                             if (id > 0L) {
                                 onOpenArtist(id)
                             }
@@ -148,7 +163,11 @@ fun DetailScreen(
                             CompactButton(
                                 onClick = { onOpenTag(tag) },
                                 label = {
-                                    Text(text = "#$tag", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        text = "#$tag",
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 },
                             )
                         }
@@ -156,7 +175,7 @@ fun DetailScreen(
                 }
 
                 Row(
-                    modifier = Modifier.padding(top = 6.dp),
+                    modifier = Modifier.padding(top = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -164,7 +183,7 @@ fun DetailScreen(
                         onClick = {
                             val next = !bookmarked
                             bookmarked = next
-                            runCatching { PixivActions.setIllustBookmark(illust, next) }
+                            runCatching { PixivActions.setIllustBookmark(detail, next) }
                                 .onFailure { bookmarked = !next }
                         },
                         colors = if (bookmarked) {
@@ -176,7 +195,7 @@ fun DetailScreen(
                         Icon(Icons.Filled.Favorite, contentDescription = "收藏")
                     }
 
-                    val userId = illust.user?.id ?: 0L
+                    val userId = detail.user?.id ?: 0L
                     FilledTonalIconButton(
                         onClick = {
                             if (userId > 0L) {
@@ -202,11 +221,11 @@ fun DetailScreen(
                 }
 
                 Row(
-                    modifier = Modifier.padding(top = 4.dp),
+                    modifier = Modifier.padding(top = 2.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     CompactButton(onClick = onOpenRelated, label = { Text("相关") })
-                    val seriesId = illust.series?.id ?: 0L
+                    val seriesId = detail.series?.id ?: 0L
                     if (seriesId > 0L) {
                         CompactButton(
                             onClick = { onOpenSeries(seriesId) },
