@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,6 +47,7 @@ import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.CompactButton
 import androidx.wear.compose.material3.FilledTonalIconButton
 import androidx.wear.compose.material3.Icon
@@ -80,6 +82,10 @@ class HomeState {
     var source by mutableStateOf(FeedSource.RECOMMEND)
     var rankMode by mutableStateOf(RankMode.DAY)
     val feed = IllustFeedState()
+
+    /** 上一次真正拉过数据的组合；回到首页时用它判断「要不要重新拉」。 */
+    var loadedSource: FeedSource? = null
+    var loadedRankMode: RankMode? = null
 }
 
 /**
@@ -103,6 +109,8 @@ fun HomeScreen(
     val density = LocalDensity.current
     var showTopBar by remember { mutableStateOf(true) }
     var scrollAccum by remember { mutableFloatStateOf(0f) }
+    var pullDistance by remember { mutableFloatStateOf(0f) }
+    var pullRefreshing by remember { mutableStateOf(false) }
     val hideThresholdPx = remember(density) { with(density) { 36.dp.toPx() } }
     val showThresholdPx = remember(density) { with(density) { 14.dp.toPx() } }
 
@@ -119,7 +127,17 @@ fun HomeScreen(
         }
     }
 
-    val nestedScrollConnection = remember(hideThresholdPx, showThresholdPx) {
+    val refresh: () -> Unit = {
+        scope.launch { loadFeed(feed, state.source, state.rankMode, reset = true) }
+    }
+    val loadMore: () -> Unit = {
+        scope.launch { loadFeed(feed, state.source, state.rankMode, reset = false) }
+    }
+
+    val pullThresholdPx = remember(density) { with(density) { 52.dp.toPx() } }
+    val currentRefresh by rememberUpdatedState(newValue = refresh)
+
+    val nestedScrollConnection = remember(hideThresholdPx, showThresholdPx, pullThresholdPx) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 val dy = available.y
@@ -136,21 +154,57 @@ fun HomeScreen(
                 }
                 return Offset.Zero
             }
+
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                // 列表已经拉到头、手指还在往下拉 → 累计到阈值就刷新。
+                if (source == NestedScrollSource.UserInput) {
+                    val leftover = available.y
+                    if (leftover > 0f) {
+                        if (!isAtTop) {
+                            return Offset.Zero
+                        }
+                        pullDistance = (pullDistance + leftover).coerceAtMost(pullThresholdPx * 1.6f)
+                        if (pullDistance >= pullThresholdPx && !pullRefreshing) {
+                            pullDistance = 0f
+                            pullRefreshing = true
+                            currentRefresh()
+                        }
+                    } else if (leftover < 0f) {
+                        pullDistance = 0f
+                    }
+                }
+                return Offset.Zero
+            }
         }
     }
 
-    val refresh: () -> Unit = {
-        scope.launch { loadFeed(feed, state.source, state.rankMode, reset = true) }
-    }
-    val loadMore: () -> Unit = {
-        scope.launch { loadFeed(feed, state.source, state.rankMode, reset = false) }
+    // 刷新结束后解除「正在下拉刷新」的锁。
+    LaunchedEffect(feed.loading) {
+        if (!feed.loading) {
+            pullRefreshing = false
+        }
     }
 
+
+    // 回首页不主动刷新：只有换来源、换榜单周期、上次加载失败时才拉。
+    // 想手动更新用列表底部的「刷新」，或者下拉。
     LaunchedEffect(state.source, state.rankMode) {
         showTopBar = true
         scrollAccum = 0f
-        feed.reset()
-        loadFeed(feed, state.source, state.rankMode, reset = true)
+        val needsLoad = state.loadedSource != state.source ||
+            state.loadedRankMode != state.rankMode ||
+            !feed.loadedOnce ||
+            feed.error != null
+        if (needsLoad) {
+            state.loadedSource = state.source
+            state.loadedRankMode = state.rankMode
+            feed.reset()
+            loadFeed(feed, state.source, state.rankMode, reset = true)
+        }
     }
 
     PagingEffect(listState = listState, state = feed, onLoadMore = loadMore)
@@ -201,6 +255,16 @@ fun HomeScreen(
                                 )
                             }
                         },
+                    )
+                }
+
+                if (feed.loading && feed.loadedOnce) {
+                    CircularProgressIndicator(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 6.dp)
+                            .size(18.dp),
+                        strokeWidth = 2.dp,
                     )
                 }
 
