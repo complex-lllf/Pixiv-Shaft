@@ -19,7 +19,6 @@ import ceui.pixiv.safe.auth.SessionProvider
 import ceui.pixiv.safe.auth.TokenAuthenticator
 import ceui.pixiv.services.appServices
 import ceui.pixiv.session.SessionManager
-import ceui.pixiv.wearos.WatchLocalProxy
 import ceui.pixiv.shaftapi.MediaApi
 import ceui.pixiv.shaftapi.ClientVersionInterceptor
 import ceui.pixiv.shaftapi.MediaHttpTransport
@@ -194,8 +193,7 @@ class ClientManager {
     }
 
     private fun applyDirectConnect(builder: OkHttpClient.Builder) {
-        // 本地代理开启时直连让位：Cronet 自己管连接，会把代理绕过。
-        if (Shaft.sSettings.isDirectConnect && !WatchLocalProxy.isActive()) {
+        if (Shaft.sSettings.isDirectConnect) {
             CronetInterceptor.installOn(builder, Shaft.getContext())
         }
     }
@@ -229,7 +227,6 @@ class ClientManager {
         )
         okhttpClientBuilder.addInterceptor(TokenFetcherInterceptor())
         applyAppApiProxy(okhttpClientBuilder)
-        WatchLocalProxy.applyTo(okhttpClientBuilder)
         applyDirectConnect(okhttpClientBuilder)
 
         return Retrofit.Builder()

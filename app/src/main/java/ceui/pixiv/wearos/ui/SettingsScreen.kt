@@ -46,17 +46,6 @@ fun SettingsScreen(
 
     var cacheMb by remember { mutableStateOf<Float?>(null) }
     var clearing by remember { mutableStateOf(false) }
-    var proxyEnabled by remember { mutableStateOf(WatchPrefs.localProxyEnabled) }
-    var proxyAddress by remember {
-        mutableStateOf(WatchPrefs.localProxyAddress.ifBlank { "127.0.0.1:7890" })
-    }
-
-    val saveProxy: () -> Unit = {
-        WatchPrefs.localProxyAddress = proxyAddress
-        WatchPrefs.localProxyEnabled = proxyEnabled
-        WatchToastBus.show("已保存，正在重启…")
-        ceui.lisa.utils.Common.restart()
-    }
 
     suspend fun refreshCacheSize() {
         cacheMb = withContext(Dispatchers.IO) { dirSizeMb(context.cacheDir) }
@@ -99,33 +88,6 @@ fun SettingsScreen(
                         label = {
                             Text("隐藏 R-18：" + if (WatchUiFlags.hideR18) "开" else "关")
                         },
-                    )
-                }
-                item {
-                    CompactButton(
-                        onClick = {
-                            proxyEnabled = !proxyEnabled
-                            WatchPrefs.localProxyEnabled = proxyEnabled
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = {
-                            Text("本地代理：" + if (proxyEnabled) "开" else "关")
-                        },
-                    )
-                }
-                item {
-                    WatchTextField(
-                        value = proxyAddress,
-                        onValueChange = { proxyAddress = it },
-                        placeholder = "127.0.0.1:7890",
-                        onSubmit = saveProxy,
-                    )
-                }
-                item {
-                    CompactButton(
-                        onClick = saveProxy,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("保存代理并重启") },
                     )
                 }
                 item {
