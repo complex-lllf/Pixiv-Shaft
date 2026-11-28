@@ -155,9 +155,10 @@ public class SearchActivity extends BaseActivity<FragmentNewSearchBinding> {
         // 列表右下角「回顶」悬浮钮（issue #1040，设置里默认关）：在建 pager 之前装，
         // 三个 tab 的 feeds 列表建好视图时自动挂上
         FeedBackToTopFab.installForHost(this, baseBind.appBar);
+        // Wear OS：小说模块已裁剪，搜索页只留「插画/漫画」与「作者」两个 tab。
+        // 少一个 tab 也就少一次多余的分页索引映射（见下方 getItem / isNovel）。
         final String[] TITLES = new String[]{
                 getString(R.string.string_136),
-                getString(R.string.string_138),
                 getString(R.string.string_432)
         };
         // Seed committed chips from the incoming keyword (space-separated), clear
@@ -198,9 +199,7 @@ public class SearchActivity extends BaseActivity<FragmentNewSearchBinding> {
                 if (allPages[position] == null) {
                     if (position == 0) {
                         allPages[position] = SearchIllustFeedFragment.newInstance();
-                    } else if(position == 1){
-                        allPages[position] = SearchNovelFeedFragment.newInstance();
-                    } else if(position == 2){
+                    } else if (position == 1) {
                         allPages[position] = SearchUserFeedFragment.newInstance();
                     }
                 }
@@ -231,11 +230,8 @@ public class SearchActivity extends BaseActivity<FragmentNewSearchBinding> {
                 // V3 filter sheet 判当前 tab 类型（feeds 版搜索 fragment 已改看 searchType gate，不读 isNovel）。
                 MutableLiveData<Boolean> isNovel = searchModel.getIsNovel();
                 if (isNovel.getValue() != null) {
-                    if ((position == 0) && isNovel.getValue()) {
-                        isNovel.setValue(false);
-                    } else if (position == 1 && !isNovel.getValue()) {
-                        isNovel.setValue(true);
-                    }
+                    // Wear OS：没有小说 tab 了，isNovel 恒为 false，避免筛选面板按小说参数查插画。
+                isNovel.setValue(false);
                 }
             }
 
@@ -245,6 +241,8 @@ public class SearchActivity extends BaseActivity<FragmentNewSearchBinding> {
         });
         baseBind.viewPager.setOffscreenPageLimit(2);
         baseBind.tabLayout.setupWithViewPager(baseBind.viewPager);
+        applyWatchSearchChrome();
+
         // drawer 触摸响应在 initData 末尾跟着 bridge 一并关掉——不在这里重复
         if (index != 0) {
             baseBind.viewPager.setCurrentItem(index);
@@ -252,6 +250,46 @@ public class SearchActivity extends BaseActivity<FragmentNewSearchBinding> {
     }
 
     @Override
+    /**
+     * Wear OS：搜索页的圆屏收口。
+     *
+     * <p>顶部白色搜索框原来是横贯整屏、贴住顶边的：表盘顶部是圆弧，它左右两头必然被切掉
+     * （实机截图里左上角那块白缺口）。这里把宽度收进上部安全弦长、整体下移，
+     * 同时把两个 tab 改成 FILL/FIXED 居中排布，左右各留 36dp。
+     */
+    private void applyWatchSearchChrome() {
+        try {
+            float density = getResources().getDisplayMetrics().density;
+            int side = Math.round(36 * density);
+            int top = Math.round(26 * density);
+            int barHeight = Math.round(34 * density);
+
+            View searchHost = baseBind.getRoot();
+            View searchBar = searchHost.findViewById(R.id.app_bar);
+            if (searchBar != null) {
+                ViewGroup.MarginLayoutParams lp =
+                        (ViewGroup.MarginLayoutParams) searchBar.getLayoutParams();
+                lp.topMargin = top;
+                lp.leftMargin = side;
+                lp.rightMargin = side;
+                searchBar.setLayoutParams(lp);
+                if (searchBar.getLayoutParams().height > 0) {
+                    searchBar.getLayoutParams().height = barHeight;
+                }
+            }
+
+            ViewGroup.MarginLayoutParams tabLp =
+                    (ViewGroup.MarginLayoutParams) baseBind.tabLayout.getLayoutParams();
+            tabLp.leftMargin = side;
+            tabLp.rightMargin = side;
+            baseBind.tabLayout.setLayoutParams(tabLp);
+            baseBind.tabLayout.setTabGravity(com.google.android.material.tabs.TabLayout.GRAVITY_FILL);
+            baseBind.tabLayout.setTabMode(com.google.android.material.tabs.TabLayout.MODE_FIXED);
+        } catch (Throwable t) {
+            t.printStackTrace();
+        }
+    }
+
     protected void initData() {
         baseBind.toolbar.setNavigationOnClickListener(new View.OnClickListener() {
             @Override
