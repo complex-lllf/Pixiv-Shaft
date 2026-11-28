@@ -252,6 +252,15 @@ android {
         }
     }
 
+    // mihomo 是 Go 编译的独立可执行文件，被 AGP 当 .so 打包时不能 strip，
+    // 否则符号表被裁掉后 exec 会直接失败。
+    packagingOptions {
+        jniLibs {
+            keepDebugSymbols += ["**/libmihomo.so"]
+            useLegacyPackaging = true
+        }
+    }
+
     buildFeatures {
         compose = true
         viewBinding = true

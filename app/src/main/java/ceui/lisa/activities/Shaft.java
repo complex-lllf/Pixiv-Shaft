@@ -987,6 +987,8 @@ public class Shaft extends Application implements ServicesProvider {
         // ArrayIndexOutOfBoundsException(okio checkOffsetAndCount / AsyncTimeout.write)导致崩溃。
         // 下载(Manager)、ugoira 早已各自退回 H1.1，这里统一在源头兜住，非直连模式同样生效。
         glideBuilder.protocols(java.util.Collections.singletonList(okhttp3.Protocol.HTTP_1_1));
+        // 手表端「本地代理」：图片也走同一个代理，否则接口能通、图还是 403/超时。
+        ceui.pixiv.wearos.WatchLocalProxy.applyTo(glideBuilder);
         // 图片加载(Glide) + 下载(Manager 经 newBuilder() 派生)共用的读超时(秒)。分直连 / 非直连两种
         // 模式，各自默认 = 该模式上界(非直连 10s / 直连 30s)，可在「网络设置 → 图片读超时」里调小，
         // 让对端静默时更早触发超时 → 断点续传重连(「断流立即重连」)。下载 client 继承同源值，UI 的

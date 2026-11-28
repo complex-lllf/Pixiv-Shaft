@@ -1,0 +1,199 @@
+package ceui.pixiv.wearos
+
+import android.content.Context
+import android.net.Uri
+import java.io.File
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * 内置 mihomo 内核。
+ *
+ * <p>`libmihomo.so` 通过 jniLibs 打进 APK（arm64-v8a + armeabi-v7a），运行时优先用
+ * `nativeLibraryDir` 里解出来的那份；如果 APK 配置成不抽取 .so，就从自己的 APK 里读出来
+ * 落到 `filesDir` 再 `chmod 755`（app 私有目录允许执行）。
+ *
+ * <p>配置只从**文件选择器**导入：读到的 YAML 落成 `filesDir/mihomo/config.yaml`，
+ * 缺 `mixed-port` 时补一段（7890），然后按这个端口把 App 的代理指回 `127.0.0.1`。
+ */
+object WatchMihomo {
+
+    const val DEFAULT_PORT = 7890
+    private const val BINARY_NAME = "libmihomo.so"
+    private const val STARTUP_TIMEOUT_MS = 12_000L
+
+    @Volatile
+    private var process: Process? = null
+
+    @Volatile
+    var activePort: Int = DEFAULT_PORT
+        private set
+
+    fun homeDir(context: Context): File = File(context.filesDir, "mihomo").apply { mkdirs() }
+
+    fun configFile(context: Context): File = File(homeDir(context), "config.yaml")
+
+    fun isRunning(): Boolean = isAlive(process)
+
+    /** 配置是否已导入（有 `config.yaml` 且有内容）。 */
+    fun hasConfig(context: Context): Boolean =
+        configFile(context).let { it.isFile && it.length() > 0L }
+
+    /**
+     * 从文件选择器拿到的 YAML 落盘。
+     *
+     * @return 解析/注入后的混合端口
+     */
+    suspend fun importConfig(context: Context, uri: Uri): Result<Int> = withContext(Dispatchers.IO) {
+        runCatching {
+            val raw = context.contentResolver.openInputStream(uri)?.use { input ->
+                input.readBytes().toString(Charsets.UTF_8)
+            } ?: error("无法读取所选文件")
+            if (raw.isBlank()) {
+                error("文件是空的")
+            }
+            val port = detectPort(raw)
+            val patched = injectPort(raw, port)
+            configFile(context).writeText(patched, Charsets.UTF_8)
+            activePort = port
+            port
+        }
+    }
+
+    /** 启动内核；返回实际监听端口。 */
+    suspend fun start(context: Context): Result<Int> = withContext(Dispatchers.IO) {
+        runCatching {
+            if (isRunning()) {
+                return@runCatching activePort
+            }
+            val config = configFile(context)
+            require(config.isFile && config.length() > 0L) { "还没有导入 YAML 配置" }
+            val binary = resolveBinary(context) ?: error("安装包里没有 mihomo 内核")
+            binary.setExecutable(true, false)
+
+            val port = detectPort(config.readText(Charsets.UTF_8))
+            val dir = homeDir(context)
+            val started = ProcessBuilder(
+                binary.absolutePath,
+                "-d", dir.absolutePath,
+                "-f", config.absolutePath,
+            )
+                .redirectErrorStream(true)
+                .start()
+
+            // 内核会把日志打到 stdout，读掉它，避免管道写满卡死（也方便排障）。
+            Thread {
+                runCatching {
+                    started.inputStream.bufferedReader().forEachLine { line ->
+                        if (line.contains("error", ignoreCase = true)) {
+                            android.util.Log.w("WatchMihomo", line)
+                        }
+                    }
+                }
+            }.apply { isDaemon = true }.start()
+
+            process = started
+            activePort = port
+
+            if (!waitForPort(port)) {
+                stop()
+                error("内核没有在 ${STARTUP_TIMEOUT_MS / 1000}s 内监听 127.0.0.1:$port")
+            }
+            port
+        }
+    }
+
+    fun stop() {
+        runCatching { process?.destroy() }
+        runCatching { process?.waitFor(2, TimeUnit.SECONDS) }
+        runCatching { process?.destroyForcibly() }
+        process = null
+    }
+
+    // ── 内部 ────────────────────────────────────────────────────────────
+
+    private fun detectPort(yaml: String): Int =
+        Regex("(?m)^\\s*mixed-port\\s*:\\s*(\\d+)")
+            .find(yaml)
+            ?.groupValues
+            ?.getOrNull(1)
+            ?.toIntOrNull()
+            ?: DEFAULT_PORT
+
+    private fun injectPort(yaml: String, port: Int): String {
+        if (Regex("(?m)^\\s*mixed-port\\s*:").containsMatchIn(yaml)) {
+            return yaml
+        }
+        val suffix = buildString {
+            if (!yaml.endsWith("\n")) {
+                append('\n')
+            }
+            append("mixed-port: ").append(port).append('\n')
+            append("allow-lan: false\n")
+            append("external-controller: 127.0.0.1:9090\n")
+            append("log-level: warning\n")
+        }
+        return yaml + suffix
+    }
+
+    /**
+     * 找到可执行的内核文件：先看 `nativeLibraryDir`，没有就从自己的 APK 里抽出来。
+     */
+    private fun resolveBinary(context: Context): File? {
+        val native = File(context.applicationInfo.nativeLibraryDir, BINARY_NAME)
+        if (native.isFile && native.length() > 0L) {
+            return native
+        }
+        val extracted = File(homeDir(context), "mihomo")
+        if (extracted.isFile && extracted.length() > 0L) {
+            return extracted
+        }
+        return runCatching {
+            val abi = android.os.Build.SUPPORTED_ABIS.firstOrNull { it.contains("arm") } ?: "arm64-v8a"
+            context.applicationInfo.sourceDir?.let { apkPath ->
+                java.util.zip.ZipFile(apkPath).use { zip ->
+                    val entry = zip.getEntry("lib/$abi/$BINARY_NAME")
+                        ?: zip.entries().asSequence().firstOrNull {
+                            it.name.endsWith("/$BINARY_NAME")
+                        }
+                        ?: return@runCatching null
+                    zip.getInputStream(entry).use { input ->
+                        extracted.outputStream().use { output -> input.copyTo(output) }
+                    }
+                }
+            }
+            extracted.takeIf { it.isFile && it.length() > 0L }
+        }.getOrNull()
+    }
+
+    /**
+     * `Process.isAlive` 是 API 26 才有的方法，本仓 minSdk 25；`exitValue()` 抛异常就代表还活着。
+     */
+    private fun isAlive(target: Process?): Boolean {
+        if (target == null) {
+            return false
+        }
+        return runCatching { target.exitValue() }.isFailure
+    }
+
+    private fun waitForPort(port: Int): Boolean {
+        val deadline = System.currentTimeMillis() + STARTUP_TIMEOUT_MS
+        while (System.currentTimeMillis() < deadline) {
+            if (!isAlive(process)) {
+                return false
+            }
+            val ok = runCatching {
+                java.net.Socket().use { socket ->
+                    socket.connect(java.net.InetSocketAddress("127.0.0.1", port), 250)
+                    true
+                }
+            }.getOrDefault(false)
+            if (ok) {
+                return true
+            }
+            Thread.sleep(200)
+        }
+        return false
+    }
+}
