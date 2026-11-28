@@ -198,18 +198,20 @@ fun rememberFeedState(): IllustFeedState = remember { IllustFeedState() }
  *
  * <p>圆表在离顶/底 1/4 处的可用弦长只有屏宽的 ~0.85，卡片如果按屏宽铺满，滚到那一段就会被
  * 物理圆角切掉两侧。默认多收 18dp（≈ +36dp 总宽收窄），卡片在圆心正上方也能完整落在圆内。
+ * [extraTop] 给「悬浮顶栏」留位置，避免第一张卡片压到顶栏下面。
  */
 @Composable
 fun watchContentPadding(
     base: PaddingValues,
     extraHorizontal: Dp = 18.dp,
     extraVertical: Dp = 4.dp,
+    extraTop: Dp = 0.dp,
 ): PaddingValues {
     val layoutDirection = LocalLayoutDirection.current
     return PaddingValues(
         start = base.calculateStartPadding(layoutDirection) + extraHorizontal,
         end = base.calculateEndPadding(layoutDirection) + extraHorizontal,
-        top = base.calculateTopPadding() + extraVertical,
+        top = base.calculateTopPadding() + extraVertical + extraTop,
         bottom = base.calculateBottomPadding(),
     )
 }

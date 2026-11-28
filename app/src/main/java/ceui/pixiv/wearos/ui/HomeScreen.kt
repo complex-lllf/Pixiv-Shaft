@@ -1,8 +1,11 @@
 package ceui.pixiv.wearos.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,15 +25,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.AppScaffold
+import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.CompactButton
 import androidx.wear.compose.material3.FilledTonalIconButton
 import androidx.wear.compose.material3.Icon
-import androidx.wear.compose.material3.IconButtonDefaults
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
@@ -49,14 +54,25 @@ enum class FeedSource(val label: String, val icon: ImageVector) {
     BOOKMARK("收藏", Icons.Filled.Favorite),
 }
 
+/** 排行榜周期切换。 */
+enum class RankMode(val label: String, val apiValue: String) {
+    DAY("日榜", "day"),
+    WEEK("周榜", "week"),
+    MONTH("月榜", "month"),
+}
+
 /** 首页状态提到 `WatchApp` 里持有，来回切页面时列表不会被重新拉一遍。 */
 class HomeState {
     var source by mutableStateOf(FeedSource.RECOMMEND)
+    var rankMode by mutableStateOf(RankMode.DAY)
     val feed = IllustFeedState()
 }
 
 /**
- * 首页 · 顶部常驻 6 键紧凑操作栏（推荐/排行/关注/收藏 + 搜索 + 我的）+ 弧形缩放列表。
+ * 首页 · 悬浮两行式圆屏顶栏（第一行：搜索 + 我的；第二行：4 个数据源切换）+ 弧形缩放列表。
+ *
+ * <p>顶栏常驻在列表之上（不在列表里滚走），下滑看图时随时能点；列表顶部多留 96dp，
+ * 保证第一张卡片不会压在顶栏下面。
  */
 @Composable
 fun HomeScreen(
@@ -69,120 +85,184 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     val feed = state.feed
 
-    val refresh: () -> Unit = { scope.launch { loadFeed(feed, state.source, reset = true) } }
-    val loadMore: () -> Unit = { scope.launch { loadFeed(feed, state.source, reset = false) } }
+    val refresh: () -> Unit = {
+        scope.launch { loadFeed(feed, state.source, state.rankMode, reset = true) }
+    }
+    val loadMore: () -> Unit = {
+        scope.launch { loadFeed(feed, state.source, state.rankMode, reset = false) }
+    }
 
-    LaunchedEffect(state.source) {
+    LaunchedEffect(state.source, state.rankMode) {
         feed.reset()
-        loadFeed(feed, state.source, reset = true)
+        loadFeed(feed, state.source, state.rankMode, reset = true)
     }
 
     PagingEffect(listState = listState, state = feed, onLoadMore = loadMore)
 
     AppScaffold {
         ScreenScaffold(scrollState = listState) { padding ->
-            ScalingLazyColumn(
-                state = listState,
-                contentPadding = watchContentPadding(padding),
-            ) {
-                illustFeed(
-                    state = feed,
-                    onOpenDetail = onOpenDetail,
-                    header = {
-                        SourceHeader(
-                            current = state.source,
-                            onPick = { picked -> state.source = picked },
-                            onSearch = onOpenSearch,
-                            onProfile = onOpenProfile,
-                        )
-                    },
-                    footer = {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 16.dp),
-                            horizontalArrangement = Arrangement.Center,
-                        ) {
-                            if (!feed.finished) {
-                                CompactButton(onClick = loadMore, label = { Text("加载更多") })
-                            }
-                            CompactButton(
-                                onClick = refresh,
-                                icon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
-                                label = { Text("刷新") },
+            Box(modifier = Modifier.fillMaxSize()) {
+                ScalingLazyColumn(
+                    state = listState,
+                    contentPadding = watchContentPadding(padding, extraTop = 96.dp),
+                ) {
+                    if (state.source == FeedSource.RANK) {
+                        item {
+                            RankModeRow(
+                                current = state.rankMode,
+                                onPick = { mode -> state.rankMode = mode },
                             )
                         }
-                    },
+                    }
+                    illustFeed(
+                        state = feed,
+                        onOpenDetail = onOpenDetail,
+                        footer = {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 18.dp),
+                                horizontalArrangement = Arrangement.spacedBy(
+                                    6.dp,
+                                    Alignment.CenterHorizontally,
+                                ),
+                            ) {
+                                if (!feed.finished) {
+                                    CompactButton(onClick = loadMore, label = { Text("加载更多") })
+                                }
+                                CompactButton(
+                                    onClick = refresh,
+                                    icon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
+                                    label = { Text("刷新") },
+                                )
+                            }
+                        },
+                    )
+                }
+
+                PersistentTopBar(
+                    current = state.source,
+                    onPick = { picked -> state.source = picked },
+                    onSearch = onOpenSearch,
+                    onProfile = onOpenProfile,
+                    modifier = Modifier.align(Alignment.TopCenter),
                 )
             }
         }
     }
 }
 
+/**
+ * 圆屏顶栏：越靠上可用弦长越窄，所以第一行只放 2 颗带字胶囊（搜索 / 我的），
+ * 第二行放在圆腹处放 4 个数据源键；选中项展开成带字胶囊当标题，其余是圆形图标键。
+ */
 @Composable
-private fun SourceHeader(
+private fun PersistentTopBar(
     current: FeedSource,
     onPick: (FeedSource) -> Unit,
     onSearch: () -> Unit,
     onProfile: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 2.dp),
+            .background(
+                Brush.verticalGradient(
+                    0f to Color.Black.copy(alpha = 0.95f),
+                    0.82f to Color.Black.copy(alpha = 0.86f),
+                    1f to Color.Transparent,
+                ),
+            )
+            // 34dp 起步：TimeText（时钟）画在系统安全区顶端，再高就会压在一起。
+            .padding(top = 34.dp, bottom = 8.dp, start = 16.dp, end = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
-            text = current.label,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CompactButton(
+                onClick = onSearch,
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                ),
+                icon = {
+                    Icon(
+                        imageVector = Icons.Filled.Search,
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp),
+                    )
+                },
+                label = { Text("搜索") },
+            )
+            CompactButton(
+                onClick = onProfile,
+                icon = {
+                    Icon(
+                        imageVector = Icons.Filled.AccountCircle,
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp),
+                    )
+                },
+                label = { Text("我的") },
+            )
+        }
+
         Row(
             modifier = Modifier.padding(top = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             FeedSource.entries.forEach { source ->
                 val selected = source == current
-                FilledTonalIconButton(
-                    onClick = { onPick(source) },
-                    modifier = Modifier.size(30.dp),
-                    colors = if (selected) {
-                        IconButtonDefaults.filledIconButtonColors()
-                    } else {
-                        IconButtonDefaults.filledTonalIconButtonColors()
-                    },
-                ) {
-                    Icon(
-                        imageVector = source.icon,
-                        contentDescription = source.label,
-                        modifier = Modifier.size(16.dp),
+                if (selected) {
+                    CompactButton(
+                        onClick = { onPick(source) },
+                        colors = selectedButtonColors(true),
+                        icon = {
+                            Icon(
+                                imageVector = source.icon,
+                                contentDescription = null,
+                                modifier = Modifier.size(15.dp),
+                            )
+                        },
+                        label = { Text(source.label) },
                     )
+                } else {
+                    FilledTonalIconButton(
+                        onClick = { onPick(source) },
+                        modifier = Modifier.size(32.dp),
+                    ) {
+                        Icon(
+                            imageVector = source.icon,
+                            contentDescription = source.label,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
                 }
             }
-            FilledTonalIconButton(
-                onClick = onSearch,
-                modifier = Modifier.size(30.dp),
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                ),
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Search,
-                    contentDescription = "搜索",
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-            FilledTonalIconButton(
-                onClick = onProfile,
-                modifier = Modifier.size(30.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.AccountCircle,
-                    contentDescription = "我的",
-                    modifier = Modifier.size(16.dp),
-                )
-            }
+        }
+    }
+}
+
+@Composable
+private fun RankModeRow(
+    current: RankMode,
+    onPick: (RankMode) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+    ) {
+        RankMode.entries.forEach { mode ->
+            CompactButton(
+                onClick = { onPick(mode) },
+                colors = selectedButtonColors(mode == current),
+                label = { Text(mode.label) },
+            )
         }
     }
 }
@@ -191,6 +271,7 @@ private fun SourceHeader(
 internal suspend fun loadFeed(
     feed: IllustFeedState,
     source: FeedSource,
+    rankMode: RankMode = RankMode.DAY,
     reset: Boolean,
 ) {
     if (reset) {
@@ -203,7 +284,7 @@ internal suspend fun loadFeed(
         feed.loadingMore = true
     }
     try {
-        val page = if (reset) fetchFirstPage(source) else fetchNextPage(feed.nextUrl)
+        val page = if (reset) fetchFirstPage(source, rankMode) else fetchNextPage(feed.nextUrl)
         feed.append(page.first, page.second)
     } catch (t: Throwable) {
         if (t is CancellationException) throw t
@@ -214,14 +295,17 @@ internal suspend fun loadFeed(
     }
 }
 
-private suspend fun fetchFirstPage(source: FeedSource): Pair<List<Illust>, String?> = when (source) {
+private suspend fun fetchFirstPage(
+    source: FeedSource,
+    rankMode: RankMode,
+): Pair<List<Illust>, String?> = when (source) {
     FeedSource.RECOMMEND -> {
         val home = Client.appApi.getRecommendedWorksWithRanking("illust")
         (home.ranking_illusts + home.illusts) to home.next_url
     }
 
     FeedSource.RANK -> {
-        val page = Client.appApi.getRankingIllusts("day")
+        val page = Client.appApi.getRankingIllusts(rankMode.apiValue)
         page.illusts to page.next_url
     }
 
