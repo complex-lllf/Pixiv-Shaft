@@ -147,6 +147,23 @@ android {
     def ksKeyPassword = ksProps.getProperty("keyPassword") ?: System.getenv("SHAFT_KEY_PASSWORD")
     def hasShaftKeystore = ksStoreFile != null && rootProject.file(ksStoreFile).exists()
 
+    // ── Wear OS 永久固定签名 ────────────────────────────────────────────────
+    // 为什么必须有：Android 只允许「同签名」覆盖安装。之前每轮 CI 都用 runner 上临时生成的
+    // debug keystore，包与包之间签名不同，升级必须先卸载 —— 一卸载登录态、设置、缓存全丢。
+    // 现在固定用一把仓库级的 wearos_fixed.jks：
+    //   · 证书本体 **不进 git**（.gitignore 已排除 *.jks），CI 从 Secrets 的 Base64 解码到
+    //     app/wearos_fixed.jks；密码走 KEY_STORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD 三个 Secrets；
+    //   · 三个变量 + 文件都在位时，debug/release 都指向它；缺任何一个就按老逻辑回退，
+    //     保证没配 Secrets 的 fork 照样能编译。
+    def wearosKsFile = file("wearos_fixed.jks")
+    def wearosKsPass = System.getenv("KEY_STORE_PASSWORD")
+    def wearosAlias = System.getenv("KEY_ALIAS")
+    def wearosKeyPass = System.getenv("KEY_PASSWORD") ?: wearosKsPass
+    def hasWearosKeystore =
+            wearosKsFile.exists()
+                    && wearosKsPass != null && !wearosKsPass.isEmpty()
+                    && wearosAlias != null && !wearosAlias.isEmpty()
+
     signingConfigs {
         if (hasShaftKeystore) {
             shaft {
@@ -154,6 +171,14 @@ android {
                 storePassword ksStorePassword
                 keyAlias ksKeyAlias
                 keyPassword ksKeyPassword
+            }
+        }
+        if (hasWearosKeystore) {
+            wearosFixed {
+                storeFile wearosKsFile
+                storePassword wearosKsPass
+                keyAlias wearosAlias
+                keyPassword wearosKeyPass
             }
         }
     }
@@ -177,8 +202,10 @@ android {
             minifyEnabled false
             buildConfigField "boolean", "IS_DEBUG_MODE", "true"
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            // debug 也用正式 key（有的话）：跟历史行为一致，debug 包能覆盖安装旧 debug 包
-            signingConfig = hasShaftKeystore ? signingConfigs.shaft : signingConfigs.debug
+            // 固定签名优先（覆盖升级不丢登录态），其次仓库正式 key，最后才是默认 debug 签名
+            signingConfig = hasWearosKeystore
+                    ? signingConfigs.wearosFixed
+                    : (hasShaftKeystore ? signingConfigs.shaft : signingConfigs.debug)
 
             applicationIdSuffix ".cshaft"
             resValue "string", "app_name", "Shaft(Debug)"
@@ -189,7 +216,9 @@ android {
             buildConfigField "boolean", "IS_DEBUG_MODE", "false"
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             testProguardFiles 'proguard-test-rules.pro'
-            signingConfig = hasShaftKeystore ? signingConfigs.shaft : signingConfigs.debug
+            signingConfig = hasWearosKeystore
+                    ? signingConfigs.wearosFixed
+                    : (hasShaftKeystore ? signingConfigs.shaft : signingConfigs.debug)
 
             applicationIdSuffix ".pshaft"
             resValue "string", "app_name", "Shaft"

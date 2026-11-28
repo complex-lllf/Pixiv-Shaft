@@ -19,3 +19,9 @@ ncnn.zip
 .claude/scheduled_tasks.lock
 /keystore.jks
 /keystore.properties
+
+# Wear OS 固定签名材料（绝不入库；CI 从 Secrets 注入）
+*.jks
+*.keystore
+keystore.properties
+app/wearos_fixed.jks

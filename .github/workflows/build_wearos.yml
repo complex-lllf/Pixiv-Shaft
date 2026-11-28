@@ -61,6 +61,21 @@ jobs:
           # 分支代码里的 Gradle 版本由 wrapper 决定，这里不要覆盖。
           cache-read-only: false
 
+      # ── 固定签名：从 Secrets 解码证书 ────────────────────────────────
+      # 证书本体不进 git（.gitignore 已排除 *.jks）；这里解到 app/wearos_fixed.jks，
+      # app/build.gradle 的 wearosFixed signingConfig 会读取它 + KEY_* 环境变量。
+      # 每个包签名一致，才能 adb install -r 覆盖升级、保住登录态。
+      - name: Decode signing keystore
+        env:
+          SIGNING_KEY_BASE64: ${{ secrets.SIGNING_KEY_BASE64 }}
+        run: |
+          if [ -z "$SIGNING_KEY_BASE64" ]; then
+            echo "::warning::SIGNING_KEY_BASE64 未配置，回退到默认 debug 签名（将无法覆盖升级）"
+            exit 0
+          fi
+          echo "$SIGNING_KEY_BASE64" | base64 -d > app/wearos_fixed.jks
+          ls -l app/wearos_fixed.jks
+
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
@@ -72,7 +87,31 @@ jobs:
 
       # 只用 github 渠道：google 渠道是 Play 的 lite 包，与本分支的裁剪目标无关。
       - name: Assemble release
+        env:
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew assembleGithubRelease --stacktrace
+
+      # 签名自检：把实际签进 APK 的证书指纹打到日志里。
+      # 固定签名有没有生效，靠这一条确认 —— 指纹必须每次都一样（E5:B3:55:05:…:D6），
+      # 否则「覆盖安装不丢登录态」就是空谈。
+      - name: Verify signing certificate
+        run: |
+          APK=app/build/outputs/apk/github/release/app-github-release.apk
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs "$APK" | tee certs.txt
+          else
+            echo "::warning::apksigner not found, falling back to keytool"
+            keytool -printcert -jarfile "$APK" | tee certs.txt
+          fi
+          {
+            echo "### Signing certificate"
+            echo '```'
+            grep -Ei "SHA-256|SHA256" certs.txt || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Checksum report
         run: |
@@ -142,10 +181,29 @@ jobs:
         with:
           cache-read-only: false
 
+      # ── 固定签名：从 Secrets 解码证书 ────────────────────────────────
+      # 证书本体不进 git（.gitignore 已排除 *.jks）；这里解到 app/wearos_fixed.jks，
+      # app/build.gradle 的 wearosFixed signingConfig 会读取它 + KEY_* 环境变量。
+      # 每个包签名一致，才能 adb install -r 覆盖升级、保住登录态。
+      - name: Decode signing keystore
+        env:
+          SIGNING_KEY_BASE64: ${{ secrets.SIGNING_KEY_BASE64 }}
+        run: |
+          if [ -z "$SIGNING_KEY_BASE64" ]; then
+            echo "::warning::SIGNING_KEY_BASE64 未配置，回退到默认 debug 签名（将无法覆盖升级）"
+            exit 0
+          fi
+          echo "$SIGNING_KEY_BASE64" | base64 -d > app/wearos_fixed.jks
+          ls -l app/wearos_fixed.jks
+
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
       - name: Assemble debug
+        env:
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew assembleGithubDebug --stacktrace
 
       # 产物可能在 app/build/outputs/apk/<flavor>/debug/，也可能在 apk/debug/（无 flavor 时）。
