@@ -7,9 +7,13 @@ import com.bumptech.glide.GlideBuilder;
 import com.bumptech.glide.Registry;
 import com.bumptech.glide.annotation.Excludes;
 import com.bumptech.glide.annotation.GlideModule;
+import com.bumptech.glide.load.DecodeFormat;
 import com.bumptech.glide.load.engine.cache.InternalCacheDiskCacheFactory;
+import com.bumptech.glide.load.engine.cache.LruResourceCache;
+import com.bumptech.glide.load.engine.bitmap_recycle.LruBitmapPool;
 import com.bumptech.glide.load.model.GlideUrl;
 import com.bumptech.glide.module.AppGlideModule;
+import com.bumptech.glide.request.RequestOptions;
 
 import java.io.File;
 import java.io.InputStream;
@@ -25,6 +29,9 @@ import ceui.pixiv.sticker.StickerModelLoader;
 @GlideModule
 @Excludes(com.bumptech.glide.integration.okhttp3.OkHttpLibraryGlideModule.class)
 public class GlideConfiguration extends AppGlideModule {
+
+    /** 手表内存缓存/位图池上限：16MB。见 {@link #applyOptions}。 */
+    private static final int MEMORY_CACHE_BYTES = 16 * 1024 * 1024;
 
     @Override
     public void applyOptions(Context context, GlideBuilder builder) {
@@ -44,6 +51,17 @@ public class GlideConfiguration extends AppGlideModule {
         ImageCacheQuotaState.markApplied(limitMb);
         builder.setDiskCache(new InternalCacheDiskCacheFactory(
                 context, ImageCacheQuota.maxBytesForLimit(limitMb)));
+
+        // ── Wear OS 低内存解码 ─────────────────────────────────────────────
+        // 1) PREFER_RGB_565：每像素 2 字节而不是 4 字节，位图堆占用直接减半。手表上图片都是
+        //    小尺寸封面，没有透明度/广色域需求，565 的色带在这块屏上看不出来。
+        // 2) 内存缓存封顶 16MB：Wear 设备可用堆通常 128~256MB，Glide 默认按屏幕分辨率取
+        //    (屏幕像素数 * 4 * 2) 且最大 20% 堆，在 454x454 表盘上算下来仍然偏大；固定 16MB
+        //    既够一屏列表回滚复用，又不会在后台被系统当内存大户杀掉。
+        builder.setDefaultRequestOptions(
+                new RequestOptions().format(DecodeFormat.PREFER_RGB_565));
+        builder.setMemoryCache(new LruResourceCache(MEMORY_CACHE_BYTES));
+        builder.setBitmapPool(new LruBitmapPool(MEMORY_CACHE_BYTES));
     }
 
     @Override

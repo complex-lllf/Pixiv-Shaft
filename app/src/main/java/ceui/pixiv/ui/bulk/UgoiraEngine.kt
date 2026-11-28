@@ -180,6 +180,8 @@ object UgoiraEngine {
      * 只读文件系统,须在 IO 线程调用。
      */
     fun peekPlayableFrames(illust: Illust): UgoiraFrames? {
+        // Wear OS：动图帧合成已裁剪，详情页只展示静态封面。
+        if (ceui.pixiv.wearos.WearOsConfig.DOWNLOAD_AND_UGOIRA_ENABLED.not()) return null
         val ctx = Shaft.getContext()
         val useRife = RifePrefs.isEnabled() && RifeInterpolator.isAvailable(ctx)
         if (useRife) {
@@ -208,6 +210,8 @@ object UgoiraEngine {
      */
     @JvmStatic
     fun exportForSave(illust: Illust): UgoiraExport? {
+        // Wear OS：动图导出已裁剪。
+        if (ceui.pixiv.wearos.WearOsConfig.DOWNLOAD_AND_UGOIRA_ENABLED.not()) return null
         val frames = peekPlayableFrames(illust) ?: return null
         if (Shaft.sSettings.isUgoiraSaveAsMp4()) {
             exportVideo(illust, frames)?.let { return it }
@@ -238,6 +242,8 @@ object UgoiraEngine {
      */
     @JvmStatic
     fun prepareAndExportForSave(illust: Illust): UgoiraExport? {
+        // Wear OS：动图「解压 + 合成 + 导出」整条链路已裁剪。
+        if (ceui.pixiv.wearos.WearOsConfig.DOWNLOAD_AND_UGOIRA_ENABLED.not()) return null
         exportForSave(illust)?.let { return it }
         val ok = runCatching { runBlocking { loadPlayableFrames(illust) } }
             .onFailure { Timber.tag(UGOIRA_LOG_TAG).w(it, "[save] illust=%d 完整 pipeline 失败,回退老链路", illust.id) }

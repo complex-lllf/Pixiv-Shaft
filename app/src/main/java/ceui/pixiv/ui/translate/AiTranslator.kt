@@ -180,6 +180,8 @@ object AiTranslator : Translator {
         outputLang: String,
         onPhase: ((AiTranslatePhase) -> Unit)?,
     ): String = withContext(Dispatchers.IO) {
+        // Wear OS：小说 AI 翻译（大模型流式翻译）已裁剪，原样返回输入。
+        if (ceui.pixiv.wearos.WearOsConfig.LOCAL_AI_ENABLED.not()) return@withContext input
         if (input.isBlank()) return@withContext input
         callChatCompletion(
             systemPrompt = systemPromptFor(outputLang),
@@ -196,6 +198,8 @@ object AiTranslator : Translator {
         onPhase: ((AiTranslatePhase) -> Unit)?,
         onRequestSent: (() -> Unit)?,
     ): List<String> = withContext(Dispatchers.IO) {
+        // Wear OS：小说 AI 批量翻译已裁剪，原样返回输入。
+        if (ceui.pixiv.wearos.WearOsConfig.LOCAL_AI_ENABLED.not()) return@withContext inputs
         if (inputs.isEmpty()) return@withContext emptyList()
 
         val results = MutableList(inputs.size) { "" }

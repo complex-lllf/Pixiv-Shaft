@@ -605,8 +605,14 @@ class ImageDetailActivity : BaseActivity<ActivityImageDetailBinding?>() {
         )
         applyFabBarLayout(fabBar)
         attachFabBarInsets(fabBar)
-        fabBind.fabDownloadContainer.visibility = View.VISIBLE
-        fabBind.fabDivider.visibility = View.VISIBLE
+        // Wear OS：下载器已裁剪，大图页的下载胶囊与分隔线一并隐藏（见 WearOsConfig）。
+        if (ceui.pixiv.wearos.WearOsConfig.DOWNLOAD_AND_UGOIRA_ENABLED) {
+            fabBind.fabDownloadContainer.visibility = View.VISIBLE
+            fabBind.fabDivider.visibility = View.VISIBLE
+        } else {
+            fabBind.fabDownloadContainer.visibility = View.GONE
+            fabBind.fabDivider.visibility = View.GONE
+        }
         fabBind.fabDownloadContainer.contentDescription = getString(R.string.action_save_to_album)
         fabBind.fabDownloadContainer.setOnClick {
             val illust = mIllust ?: return@setOnClick

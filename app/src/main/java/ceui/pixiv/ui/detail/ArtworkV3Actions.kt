@@ -89,6 +89,11 @@ internal class ArtworkV3Actions(
 
     /** 下载 / 收藏按钮的单击与长按,以及下载完成广播。 */
     fun bindFabBar() {
+        // Wear OS：下载 FAB 整块隐藏（下载器已裁剪，见 WearOsConfig.DOWNLOAD_AND_UGOIRA_ENABLED）。
+        // 隐藏而不是留死按钮：表上误触一个永远转圈的下载键比看不到它更糟。
+        if (ceui.pixiv.wearos.WearOsConfig.DOWNLOAD_AND_UGOIRA_ENABLED.not()) {
+            fabBar.binding.fabDownloadContainer.visibility = android.view.View.GONE
+        }
         bindDownload()
         bindDownloadFinishReceiver()
         bindBookmark()
@@ -239,7 +244,8 @@ internal class ArtworkV3Actions(
             addSubmenu: (String, Int, ((String, Int, () -> Unit) -> Unit) -> Unit) -> Unit,
             addDivider: () -> Unit,
         ) -> Unit = { item, switchItem, submenu, divider ->
-            if (illust.isGif()) {
+            // Wear OS：动图帧序列 / RIFE 补帧入口整组移除（帧合成已裁剪，只留静态封面）。
+            if (illust.isGif() && ceui.pixiv.wearos.WearOsConfig.DOWNLOAD_AND_UGOIRA_ENABLED) {
                 item(context.getString(R.string.ugoira_frames_menu), R.drawable.ic_ugoira_frames_24) {
                     openUgoiraFrames(context, illust)
                 }
@@ -259,7 +265,9 @@ internal class ArtworkV3Actions(
                 )
                 divider()
             }
-            if (!illust.isGif() && illust.page_count == 1) {
+            // Wear OS：漫画阅读器入口移除（漫画翻页模块已裁剪）。
+            if (!illust.isGif() && illust.page_count == 1
+                    && ceui.pixiv.wearos.WearOsConfig.NOVEL_AND_COMIC_ENABLED) {
                 item(context.getString(R.string.comic_reader_enter_illust), R.drawable.ic_baseline_menu_book_24) {
                     onOpenComicReader()
                 }
@@ -323,6 +331,9 @@ internal class ArtworkV3Actions(
                 item(context.getString(R.string.string_0), R.drawable.ic_remove_red_eye_black_24dp) {
                     onForceOriginal()
                 }
+                // Wear OS：AI 超分 / AI 抠图两个菜单项整体移除 —— 端侧推理已裁剪，
+                // 留着只会点开模型选择框再失败。
+                if (ceui.pixiv.wearos.WearOsConfig.LOCAL_AI_ENABLED) {
                 item(context.getString(R.string.string_ai_upscale), R.drawable.ic_upscale_add_photo) {
                     val pageIndex = currentPageIndex().coerceAtLeast(0)
                     val state = IllustAiStore.get(illust.id, pageIndex)
@@ -352,6 +363,7 @@ internal class ArtworkV3Actions(
                     RembgModelPickerDialog.pickOrUseDefault(fragment.childFragmentManager) { model ->
                         aiHelper()?.performRembg(illust, model, pageIndex)
                     }
+                }
                 }
                 item(context.getString(R.string.image_filter), R.drawable.ic_photo_filter_24) {
                     // 多图作品按页码浮标当前指向的那一页；已经滑进简介区时回退首图（同海报）。

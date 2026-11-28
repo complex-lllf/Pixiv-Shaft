@@ -160,6 +160,8 @@ class MangaOcrRecognizer {
      * @return Recognized Japanese text + 模型自身置信度
      */
     suspend fun recognize(bitmap: Bitmap): OcrResult {
+        // Wear OS: 端侧漫画 OCR（ONNX MangaOcr）已裁剪，返回空文本。
+        if (ceui.pixiv.wearos.WearOsConfig.LOCAL_AI_ENABLED.not()) return OcrResult("", 0f)
         coroutineContext.ensureActive()
         return lock.read { recognizeLocked(bitmap) }
     }

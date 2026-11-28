@@ -497,8 +497,8 @@ class DoneListV3Fragment : Fragment() {
     private fun applyLayoutMode(list: RecyclerView, mode: DoneLayoutMode) {
         list.layoutManager = when (mode) {
             DoneLayoutMode.LIST -> LinearLayoutManager(requireContext())
-            DoneLayoutMode.GRID -> GridLayoutManager(requireContext(), 2)
-            DoneLayoutMode.COMPACT -> GridLayoutManager(requireContext(), 4)
+            DoneLayoutMode.GRID -> GridLayoutManager(requireContext(), 1)
+            DoneLayoutMode.COMPACT -> GridLayoutManager(requireContext(), 1)
         }
         adapter.setMode(mode)
     }
@@ -566,8 +566,8 @@ class DoneListV3Fragment : Fragment() {
             val dummyParent = RecyclerView(context).apply {
                 layoutManager = when (mode) {
                     DoneLayoutMode.LIST -> LinearLayoutManager(context)
-                    DoneLayoutMode.GRID -> GridLayoutManager(context, 2)
-                    DoneLayoutMode.COMPACT -> GridLayoutManager(context, 4)
+                    DoneLayoutMode.GRID -> GridLayoutManager(context, 1)
+                    DoneLayoutMode.COMPACT -> GridLayoutManager(context, 1)
                 }
             }
             var remaining = totalCount

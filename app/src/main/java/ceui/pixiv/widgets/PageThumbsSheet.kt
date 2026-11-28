@@ -47,7 +47,7 @@ abstract class PageThumbsSheet : PixivBottomSheet(R.layout.sheet_comic_thumbs) {
         sheetTitle().takeIf { it.isNotEmpty() }?.let { binding.comicThumbsTitle.text = it }
 
         val span = if (resources.configuration.screenWidthDp >= 600) 5 else 3
-        binding.comicThumbsList.layoutManager = GridLayoutManager(requireContext(), span)
+        binding.comicThumbsList.layoutManager = GridLayoutManager(requireContext(), 1)
         binding.comicThumbsList.adapter = ThumbAdapter(models, current) { idx ->
             onPagePicked(idx)
             dismiss()

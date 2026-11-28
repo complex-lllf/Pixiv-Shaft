@@ -31,10 +31,10 @@ class CommentEmojiStampPagerAdapter(
 
     override fun onBindViewHolder(holder: PageVH, position: Int) {
         if (position == 0) {
-            holder.recyclerView.layoutManager = GridLayoutManager(holder.recyclerView.context, 7)
+            holder.recyclerView.layoutManager = GridLayoutManager(holder.recyclerView.context, 1)
             holder.recyclerView.adapter = kaomojiAdapter
         } else {
-            holder.recyclerView.layoutManager = GridLayoutManager(holder.recyclerView.context, 4)
+            holder.recyclerView.layoutManager = GridLayoutManager(holder.recyclerView.context, 1)
             holder.recyclerView.adapter = stampAdapter
         }
     }

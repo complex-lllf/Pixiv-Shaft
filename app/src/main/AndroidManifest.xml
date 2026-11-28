@@ -14,8 +14,9 @@
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
     <uses-permission android:name="android.permission.READ_PHONE_STATE" tools:node="remove"/>
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+    <!-- Wear OS 裁剪：不再声明 FOREGROUND_SERVICE / FOREGROUND_SERVICE_MEDIA_PLAYBACK。
+         手表上任何前台服务都会把进程钉在活跃态（屏幕常亮、CPU 不降频），是待机掉电最快的路径。
+         随之下面的 NovelTtsService 与全部桌面小组件 receiver 一并删除（见文件末尾注释）。 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <!-- 收到 DM 消息时短震一下(ChatHapticBridge)。无 runtime grant 要求。 -->
@@ -71,10 +72,8 @@
             android:exported="false">
             <meta-data android:name="autoStoreLocales" android:value="true"/>
         </service>
-        <service
-            android:name="ceui.pixiv.ui.novel.reader.tts.NovelTtsService"
-            android:exported="false"
-            android:foregroundServiceType="mediaPlayback"/>
+        <!-- Wear OS 裁剪：小说 TTS 前台服务（novel.reader.tts.NovelTtsService）已移除。
+             小说模块整体置为 stub，TTS 没有入口；前台服务本身在手表上只会钉住进程耗电。 -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.provider"
@@ -247,50 +246,9 @@
             android:name="ceui.pixiv.ui.slideshow.SlideshowActivity"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden"
             android:theme="@style/SlideshowTheme"/>
-        <receiver
-            android:name="ceui.pixiv.widget.SpotlightWidgetProvider"
-            android:exported="false"
-            android:label="@string/v3_widget_spotlight_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/v3_spotlight_widget_info"/>
-        </receiver>
-        <receiver
-            android:name="ceui.pixiv.widget.DailyRankStripWidgetProvider"
-            android:exported="false"
-            android:label="@string/v3_widget_daily_rank_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/v3_daily_rank_strip_widget_info"/>
-        </receiver>
-        <receiver
-            android:name="ceui.pixiv.widget.RecommendStripWidgetProvider"
-            android:exported="false"
-            android:label="@string/v3_widget_recommend_strip_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/v3_recommend_strip_widget_info"/>
-        </receiver>
-        <receiver
-            android:name="ceui.pixiv.widget.RecommendCardWidgetProvider"
-            android:exported="false"
-            android:label="@string/v3_widget_recommend_card_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/v3_recommend_card_widget_info"/>
-        </receiver>
-        <receiver android:name="ceui.pixiv.widget.WidgetBookmarkReceiver" android:exported="false"/>
+        <!-- Wear OS 裁剪：四个桌面小组件 receiver 全部移除。
+             原声明会注册 APPWIDGET_UPDATE，系统按 30 分钟周期唤醒进程重绘卡片 —— 手表上既没有
+             桌面也放不下卡片，纯属待机偷电。相关 Provider 类仍留在代码里（由 :app 编译），
+             只是不再被系统拉活。 -->
     </application>
 </manifest>

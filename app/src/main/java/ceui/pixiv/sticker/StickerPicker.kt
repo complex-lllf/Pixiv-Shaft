@@ -194,7 +194,7 @@ object StickerPicker {
 internal class StickerPanel(context: Context, ready: StickerStore.Ready, applyBottomInset: Boolean = true, selected: (Sticker) -> Unit) : LinearLayout(context) {
     private val grids = StickerCatalog.TYPES.map { type ->
         RecyclerView(context).apply {
-            layoutManager = GridLayoutManager(context, 4).apply { isItemPrefetchEnabled = false }
+            layoutManager = GridLayoutManager(context, 1).apply { isItemPrefetchEnabled = false }
             adapter = StickerAdapter(ready.catalog.packs.getValue(type).stickers(), selected)
             itemAnimator = null
             setHasFixedSize(true)

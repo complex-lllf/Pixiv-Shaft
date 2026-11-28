@@ -61,7 +61,7 @@ fun Fragment.setUpLayoutManager(listView: RecyclerView, listMode: Int = ListMode
     listView.itemAnimator = null
     if (listMode == ListMode.STAGGERED_GRID) {
         listView.addItemDecoration(SpacesItemDecoration(4.ppppx))
-        listView.layoutManager = StaggeredManager(2, StaggeredGridLayoutManager.VERTICAL)
+        listView.layoutManager = StaggeredManager(1, StaggeredGridLayoutManager.VERTICAL)
     } else if (listMode == ListMode.VERTICAL) {
         listView.layoutManager = LinearLayoutManager(ctx)
         listView.addItemDecoration(LinearItemDecoration(18.ppppx))
@@ -82,7 +82,7 @@ fun Fragment.setUpLayoutManager(listView: RecyclerView, listMode: Int = ListMode
     } else if (listMode == ListMode.VERTICAL_NO_MARGIN) {
         listView.layoutManager = LinearLayoutManager(ctx)
     } else if (listMode == ListMode.GRID) {
-        listView.layoutManager = GridLayoutManager(ctx, 3)
+        listView.layoutManager = GridLayoutManager(ctx, 1)
     }
 }
 

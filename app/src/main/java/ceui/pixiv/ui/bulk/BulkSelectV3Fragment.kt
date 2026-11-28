@@ -142,7 +142,7 @@ class BulkSelectV3Fragment : Fragment() {
         btnBookmarkActions.setOnClickListener { showBookmarkActionsMenu() }
 
         val grid = view.findViewById<RecyclerView>(R.id.grid)
-        grid.layoutManager = GridLayoutManager(requireContext(), 3)
+        grid.layoutManager = GridLayoutManager(requireContext(), 1)
         grid.adapter = adapter
 
         // 取列表 —— 大列表（10000+）SelectableItem 构造也搬 IO 避免主线程长时间循环。

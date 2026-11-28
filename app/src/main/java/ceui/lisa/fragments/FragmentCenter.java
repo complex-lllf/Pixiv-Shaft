@@ -188,6 +188,20 @@ public class FragmentCenter extends BaseLazyFragment<FragmentNewCenterBinding> {
 
         // 更多分类 / Shaft 榜单 chip 提升存在感:主题色 tint 胶囊 + accent 文字 + 前导图标,跟随主题色、日夜双模,
         // 从原来"淡灰几乎隐形"变成清晰可点(pillSecondary=20% 主题色底 + 30% 描边,不刺眼)。
+        // Wear OS 裁剪：小说 / 漫画 / 特辑(Pixivision) / FANBOX / pixiv comic 入口统一隐藏。
+        // 这些模块的业务逻辑已在入口方法处置为 stub（见 ceui.pixiv.wearos.WearOsConfig），
+        // 留着入口只会点进一个永远空白的页面，还会触发一次没必要的网络请求。
+        baseBind.bigManga.setVisibility(View.GONE);
+        baseBind.bigNovel.setVisibility(View.GONE);
+        baseBind.catFanbox.setVisibility(View.GONE);
+        baseBind.catPixivComic.setVisibility(View.GONE);
+        baseBind.catFollowNovel.setVisibility(View.GONE);
+        baseBind.catNovelLengthRank.setVisibility(View.GONE);
+        View pivisionRail = baseBind.getRoot().findViewById(R.id.fragment_pivision);
+        if (pivisionRail != null) {
+            pivisionRail.setVisibility(View.GONE);
+        }
+
         V3Palette palette = V3Palette.from(mContext);
         // 漫画 / 小说 大卡:主题色 tint 卡底(seriesStripBg,~35% 主题色)+ 实心图标底(seriesIconBg),
         // 比 chip 的 pillSecondary(20%)明显更抢眼,跟随主题色、日夜双模。
@@ -381,9 +395,12 @@ public class FragmentCenter extends BaseLazyFragment<FragmentNewCenterBinding> {
     @Override
     public void lazyData() {
         FragmentTransaction transaction = getChildFragmentManager().beginTransaction();
-        pivisionFragment = new ceui.pixiv.ui.pivision.PivisionRailFeedFragment();
-        transaction.add(R.id.fragment_pivision, pivisionFragment, "PivisionRailFeedFragment");
-        transaction.commitNowAllowingStateLoss();
+        // Wear OS: 特辑(Pixivision)已裁剪，不再建 rail fragment（见 WearOsConfig.EXTERNAL_CONTENT_ENABLED）。
+        if (ceui.pixiv.wearos.WearOsConfig.EXTERNAL_CONTENT_ENABLED) {
+            pivisionFragment = new ceui.pixiv.ui.pivision.PivisionRailFeedFragment();
+            transaction.add(R.id.fragment_pivision, pivisionFragment, "PivisionRailFeedFragment");
+            transaction.commitNowAllowingStateLoss();
+        }
 
         if (discoverVM != null) {
             discoverVM.start(includeServerShelves());

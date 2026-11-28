@@ -116,9 +116,56 @@ public abstract class BaseFragment<Layout extends ViewBinding> extends Fragment 
                 horizon();
             }
             applyToolbarInsets(mActivity, view);
+            requestListFocus(view);
         } catch (Exception e) {
             e.printStackTrace();
         }
+    }
+
+    /**
+     * Wear OS：把焦点交给页面上第一个 {@link androidx.recyclerview.widget.RecyclerView}。
+     *
+     * <p>旋转表冠 / 表圈（rotary input）是走 {@code KeyEvent} / {@code MotionEvent.SCROLL}
+     * 投递到「当前焦点 View」的，默认焦点常常落在根容器或者某个按钮上，结果表冠转了列表不动。
+     * 列表拿到焦点后，RecyclerView 自己的 {@code onGenericMotionEvent} 与
+     * {@code focusSearch} 就会把表冠位移翻译成滚动。
+     *
+     * <p>只在 onViewCreated 尝试一次、失败静默：列表可能是懒加载后才加进视图树的，
+     * 那些页面由各自的 onListReady / 渲染器再调一次 {@link #requestListFocus(View)}。
+     */
+    public static void requestListFocus(@NonNull View root) {
+        try {
+            View list = findFirstRecyclerView(root);
+            if (list == null) {
+                return;
+            }
+            list.setFocusable(true);
+            list.setFocusableInTouchMode(true);
+            list.requestFocus();
+        } catch (Throwable t) {
+            t.printStackTrace();
+        }
+    }
+
+    /** 深度优先找视图树里第一个 RecyclerView；没有就返回 null。 */
+    @Nullable
+    private static View findFirstRecyclerView(@Nullable View root) {
+        if (root == null) {
+            return null;
+        }
+        if (root instanceof androidx.recyclerview.widget.RecyclerView) {
+            return root;
+        }
+        if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View found = findFirstRecyclerView(group.getChildAt(i));
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
     }
 
     /** Shared with plain Fragments that use the settings toolbar layout. */

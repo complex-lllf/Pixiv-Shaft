@@ -200,6 +200,8 @@ class MangaBatchTranslateCenter @Inject constructor(
         ocrModel: MangaOcrModel,
         ctdModel: ComicTextDetectorModel,
     ): Boolean {
+        // Wear OS：漫画（整部）AI 翻译已裁剪，直接返回「未启动」。
+        if (ceui.pixiv.wearos.WearOsConfig.LOCAL_AI_ENABLED.not()) return false
         if (isRunning || singlePageBusy || resultCleanupInProgress) return false
         cancelledByUser = false
         currentIllust = illust

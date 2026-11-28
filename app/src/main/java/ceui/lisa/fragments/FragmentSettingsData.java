@@ -104,6 +104,8 @@ public class FragmentSettingsData extends SettingsPageFragment<FragmentSettingsD
 
     @Override
     protected void initData() {
+        // Wear OS：扫码换机迁移入口隐藏（局域网 Socket 服务已裁剪）。
+        baseBind.deviceTransferRela.setVisibility(android.view.View.GONE);
         baseBind.deviceTransferRela.setOnClickListener(v -> {
             Intent intent = new Intent(mContext, TemplateActivity.class);
             intent.putExtra(TemplateActivity.EXTRA_FRAGMENT, TemplateRoute.DEVICE_TRANSFER.key);

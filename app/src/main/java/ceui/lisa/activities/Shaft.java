@@ -341,6 +341,12 @@ public class Shaft extends Application implements ServicesProvider {
     public void onCreate() {
         super.onCreate();
 
+        // Wear OS / AMOLED：全局锁定深色模式（纯黑底），不跟随系统、也不给页面单独改成浅色的机会。
+        // 必须最早设置 —— 任何 Activity 创建后再切日夜都会触发 recreate，冷启动会白闪一帧。
+        // 手表几乎全是 AMOLED，黑像素不发光，这一条比任何动画裁剪都省电。
+        androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(
+                androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES);
+
         // Keep the main Looper alive across the GMS "Unknown calling package name"
         // SecurityException. GMS delivers it on the main thread's Handler, which
         // otherwise unwinds Looper.loop() and kills the process. Re-entering the
@@ -762,7 +768,10 @@ public class Shaft extends Application implements ServicesProvider {
 
         // 社区榜单事件上报（shaft-api-v2）。完全 fire-and-forget，失败静默，
         // 任何崩溃都被它自己捕获。安全顺序：必须在 MMKV.initialize 之后。
-        step("EventReporter", eventReporter::start);
+        // 社区榜单事件上报（shaft-api-v2）。完全 fire-and-forget，失败静默，
+        // 任何崩溃都被它自己捕获。安全顺序：必须在 MMKV.initialize 之后。
+        // Wear OS: 统计上报停用 —— 它会在后台常驻消费队列并周期性发网络请求。
+        // step("EventReporter", eventReporter::start);
 
         // 收藏/关注的持久化限流队列。这类写操作原本是点一次发一次，连点或批量操作
         // 很容易被 pixiv 429；现在统一排队串行发送，撞限流整队冷却并自动重试，
@@ -774,12 +783,17 @@ public class Shaft extends Application implements ServicesProvider {
         // Nana7mi 搜索遥测使用独立的 ActionQueue 数据库和消费循环：同样具备落盘/重试，
         // 但服务端或遥测自身故障绝不能拖慢收藏、关注等用户业务动作。Lite 虽隔离借号流程，
         // 但仍需上报号主自身搜索负载（OwnSearchLoadInterceptor），因此同样需要启动。
-        step("Nana7miSearchTelemetry", nana7miSearchTelemetry::start);
+        // Wear OS: 统计上报停用（队列消费会长期占一条进程 + 定时唤醒）。
+        // step("Nana7miSearchTelemetry", nana7miSearchTelemetry::start);
 
         // AccountResponse 上报使用独立的全局 outbox：它不属于当前登录用户，切账号或
         // 登出后也必须继续补报刚 refresh 出来的新 token。Lite 渠道同样需要上报
         // /v1/account/online（仅隔离借号流程本身）。
-        step("AccountOnlineReportOutbox", accountOnlineReportOutbox::start);
+        // AccountResponse 上报使用独立的全局 outbox：它不属于当前登录用户，切账号或
+        // 登出后也必须继续补报刚 refresh 出来的新 token。Lite 渠道同样需要上报
+        // /v1/account/online（仅隔离借号流程本身）。
+        // Wear OS: 账号在线统计上报停用。
+        // step("AccountOnlineReportOutbox", accountOnlineReportOutbox::start);
 
         // shaft-api-v2 chat WebSocket gateway. App-scoped — 一个 WebSocketManager
         // 全局复用,生命周期与进程一致(匿名协议没有"退登")。必须在
@@ -808,15 +822,17 @@ public class Shaft extends Application implements ServicesProvider {
             registerReceiver(netWorkStateReceiver, filter);
         });
 
+        // ── Wear OS：统计上报整体关闭 ─────────────────────────────────────
+        // Firebase Analytics / GA4 在表上是纯耗电项：SDK 自带的后台调度会周期性唤醒进程
+        // 打包上传事件，而手表电池只有几百 mAh。这里直接把采集开关钉死为 false 并且不 attach
+        // （attach 才会注册 lifecycle observer、补发攒下的事件、同步 user property）。
+        // 注意不能用 sSettings.isFirebaseEnable()：设置项仍可能被写回 true，这里无条件关。
         try {
-            FirebaseAnalytics.getInstance(this).setAnalyticsCollectionEnabled(
-                    sSettings.isFirebaseEnable()
-            );
+            FirebaseAnalytics.getInstance(this).setAnalyticsCollectionEnabled(false);
         } catch (Exception e) {
-            Timber.w(e, "Failed to initialize Firebase Analytics");
+            Timber.w(e, "Failed to disable Firebase Analytics");
         }
-        // 接上 SDK、补发首帧前攒下的事件、同步用户属性。必须在上面的 setAnalyticsCollectionEnabled 之后。
-        step("Analytics", analytics::attach);
+        // step("Analytics", analytics::attach);  // Wear OS: 统计上报停用（见上）
 
         // 动态快捷方式：getDynamicShortcuts 是一次 binder IPC，O+ 还要现画一张
         // adaptive icon 位图。只有用户长按启动图标才看得到，没有任何理由抢首帧。

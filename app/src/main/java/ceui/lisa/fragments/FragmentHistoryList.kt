@@ -92,7 +92,7 @@ class FragmentHistoryList : FeedFragment(), SelectableHistoryTab {
         // 用 StaggeredManager 而不是裸 StaggeredGridLayoutManager：后者存在的理由就是吞掉
         // AOSP predictive-layout 在 fling + 插页同帧时的内部崩溃。
         if (historyType == TYPE_NOVEL) return StaggeredManager(1, RecyclerView.VERTICAL)
-        return StaggeredManager.adaptive(requireContext(), Shaft.sSettings.lineCount)
+        return StaggeredManager(1, StaggeredGridLayoutManager.VERTICAL) // Wear OS: force single column
     }
 
     override fun onListReady(listView: RecyclerView) {

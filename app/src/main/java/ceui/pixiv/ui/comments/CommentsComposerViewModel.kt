@@ -81,6 +81,8 @@ class CommentsComposerViewModel(
 
     /** 成功发出返回 (parentCommentId, 新评论)；parentCommentId<=0 表示顶层新评论。文本为空/请求无返回体时 null。 */
     suspend fun sendComment(): SentComment? {
+        // Wear OS：评论区已裁剪（见 WearOsConfig.TRANSFER_AND_COMMENTS_ENABLED）。
+        if (ceui.pixiv.wearos.WearOsConfig.TRANSFER_AND_COMMENTS_ENABLED.not()) return null
         if (!sendMutex.tryLock()) return null
         try {
             val content = _editingComment.value.orEmpty()
@@ -118,6 +120,8 @@ class CommentsComposerViewModel(
     /** 「表情贴图」确认后单发(面板里点选、再点同一张,见 [CommentStampPickerAdapter]):comment 恒为空、只带 stamp_id(对齐官方 App 抓包行为,
      * 与打字互斥),沿用当前回复目标(若有)。 */
     suspend fun sendStamp(stampId: Long): SentComment? {
+        // Wear OS：贴纸评论已裁剪。
+        if (ceui.pixiv.wearos.WearOsConfig.TRANSFER_AND_COMMENTS_ENABLED.not()) return null
         if (!sendMutex.tryLock()) return null
         try {
             val reply = snapshotReply()
@@ -137,6 +141,8 @@ class CommentsComposerViewModel(
     }
 
     suspend fun deleteComment(commentId: Long) {
+        // Wear OS：评论删除已裁剪。
+        if (ceui.pixiv.wearos.WearOsConfig.TRANSFER_AND_COMMENTS_ENABLED.not()) return
         api.deleteComment(target.objectType, commentId)
         firstPageCache.invalidate(target)
     }

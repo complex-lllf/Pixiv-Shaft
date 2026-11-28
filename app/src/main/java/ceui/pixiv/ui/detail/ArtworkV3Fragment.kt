@@ -318,7 +318,8 @@ class ArtworkV3Fragment : IllustFeedFragment(R.layout.fragment_artwork_v3) {
             tagsRenderer(),
             artistRenderer(),
             detailPanelRenderer(),
-            commentsRenderer(),
+            // Wear OS：详情页评论区整块移除（评论加载/发送已裁剪）。
+            // commentsRenderer(),
             authorWorksRenderer(),
             relatedHeaderRenderer(),
             staggerIllustRenderer(),
@@ -1775,6 +1776,8 @@ class ArtworkV3Fragment : IllustFeedFragment(R.layout.fragment_artwork_v3) {
 
     /** 评论区「留下你的评论吧」入口(由 commentsRenderer 调)。 */
     internal fun showComposer() {
+        // Wear OS：评论输入栏已裁剪。
+        if (ceui.pixiv.wearos.WearOsConfig.TRANSFER_AND_COMMENTS_ENABLED.not()) return
         composerHost?.show()
     }
 
