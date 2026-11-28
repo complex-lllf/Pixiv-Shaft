@@ -2,6 +2,7 @@ package ceui.pixiv.wearos.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -17,12 +18,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.ScalingLazyListScope
 import androidx.wear.compose.foundation.lazy.ScalingLazyListState
 import androidx.wear.compose.foundation.lazy.items
+import androidx.wear.compose.material3.ButtonColors
+import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.Card
 import androidx.wear.compose.material3.CardDefaults
 import androidx.wear.compose.material3.MaterialTheme
@@ -185,3 +190,33 @@ fun EmptyHint(text: String) {
 /** 让 `remember` 的 state 在页面间复用时不被 Compose 回收。 */
 @Composable
 fun rememberFeedState(): IllustFeedState = remember { IllustFeedState() }
+
+/**
+ * 在 `ScreenScaffold` 给的 padding 上再加一圈水平安全内收。
+ *
+ * <p>圆表在离顶/底 1/4 处的可用弦长只有屏宽的 ~0.85，卡片如果按屏宽铺满，滚到那一段就会被
+ * 物理圆角切掉两侧。默认多收 18dp（≈ +36dp 总宽收窄），卡片在圆心正上方也能完整落在圆内。
+ */
+@Composable
+fun watchContentPadding(
+    base: PaddingValues,
+    extraHorizontal: Dp = 18.dp,
+    extraVertical: Dp = 4.dp,
+): PaddingValues {
+    val layoutDirection = LocalLayoutDirection.current
+    return PaddingValues(
+        start = base.calculateStartPadding(layoutDirection) + extraHorizontal,
+        end = base.calculateEndPadding(layoutDirection) + extraHorizontal,
+        top = base.calculateTopPadding() + extraVertical,
+        bottom = base.calculateBottomPadding(),
+    )
+}
+
+/** 选中态用亮面（`buttonColors`），未选中用暗面（`filledTonalButtonColors`）。 */
+@Composable
+fun selectedButtonColors(selected: Boolean): ButtonColors =
+    if (selected) {
+        ButtonDefaults.buttonColors()
+    } else {
+        ButtonDefaults.filledTonalButtonColors()
+    }

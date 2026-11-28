@@ -96,7 +96,7 @@ fun ArtistScreen(
                 }
             },
         ) { padding ->
-            ScalingLazyColumn(state = listState, contentPadding = padding) {
+            ScalingLazyColumn(state = listState, contentPadding = watchContentPadding(padding)) {
                 illustFeed(
                     state = feed,
                     onOpenDetail = onOpenDetail,

@@ -92,7 +92,7 @@ fun HomeScreen(
         ) { padding ->
             ScalingLazyColumn(
                 state = listState,
-                contentPadding = padding,
+                contentPadding = watchContentPadding(padding),
             ) {
                 illustFeed(
                     state = feed,
@@ -101,7 +101,6 @@ fun HomeScreen(
                         SourceHeader(
                             current = state.source,
                             onPick = { picked -> state.source = picked },
-                            onRefresh = refresh,
                             onProfile = onOpenProfile,
                         )
                     },
@@ -130,7 +129,6 @@ fun HomeScreen(
 private fun SourceHeader(
     current: FeedSource,
     onPick: (FeedSource) -> Unit,
-    onRefresh: () -> Unit,
     onProfile: () -> Unit,
 ) {
     Column(
@@ -153,17 +151,9 @@ private fun SourceHeader(
                 CompactButton(
                     onClick = { onPick(source) },
                     icon = { Icon(source.icon, contentDescription = source.label) },
-                    colors = if (source == current) {
-                        ButtonDefaults.filledTonalButtonColors()
-                    } else {
-                        ButtonDefaults.buttonColors()
-                    },
+                    colors = selectedButtonColors(source == current),
                 )
             }
-            CompactButton(
-                onClick = onRefresh,
-                icon = { Icon(Icons.Filled.Refresh, contentDescription = "刷新") },
-            )
             CompactButton(
                 onClick = onProfile,
                 icon = { Icon(Icons.Filled.AccountCircle, contentDescription = "我的") },

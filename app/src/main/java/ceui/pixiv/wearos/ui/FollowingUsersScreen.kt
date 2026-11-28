@@ -82,7 +82,7 @@ fun FollowingUsersScreen(
                 }
             },
         ) { padding ->
-            ScalingLazyColumn(state = listState, contentPadding = padding) {
+            ScalingLazyColumn(state = listState, contentPadding = watchContentPadding(padding)) {
                 item {
                     Text(
                         text = "关注画师",

@@ -108,7 +108,7 @@ fun SearchScreen(
         ) { padding ->
             ScalingLazyColumn(
                 state = listState,
-                contentPadding = padding,
+                contentPadding = watchContentPadding(padding),
             ) {
                 illustFeed(
                     state = feed,
@@ -144,11 +144,7 @@ fun SearchScreen(
                                             target = option
                                             if (keyword.isNotBlank()) submit()
                                         },
-                                        colors = if (option == target) {
-                                            ButtonDefaults.filledTonalButtonColors()
-                                        } else {
-                                            ButtonDefaults.buttonColors()
-                                        },
+                                        colors = selectedButtonColors(option == target),
                                         label = { Text(option.label) },
                                     )
                                 }
@@ -160,11 +156,7 @@ fun SearchScreen(
                                             sort = option
                                             if (keyword.isNotBlank()) submit()
                                         },
-                                        colors = if (option == sort) {
-                                            ButtonDefaults.filledTonalButtonColors()
-                                        } else {
-                                            ButtonDefaults.buttonColors()
-                                        },
+                                        colors = selectedButtonColors(option == sort),
                                         label = { Text(option.label) },
                                     )
                                 }
