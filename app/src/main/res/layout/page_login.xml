@@ -1,43 +1,100 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!--
+  Wear OS 登录页。
+
+  针对圆屏做了三件事：
+  1. 整页包进 ScrollView：表盘竖直方向只有 ~1.4 英寸，480px 高放不下「Token 输入 + 两个大按钮 +
+     条款勾选」，硬塞就会被圆弧切掉底部；可滚动后任何机型都能触达全部控件。
+  2. 内容区左右 36dp、上下 40dp padding：圆的内接矩形在这个比例下刚好容下整宽控件，
+     输入框与按钮完整落在圆心区域，不会被圆弧边缘吃掉首尾字。
+  3. Refresh Token 输入框 + 「Token 登录」按钮提到最上面当首选：手表上走浏览器 OAuth
+     （选浏览器 → 登录 → 回跳）几乎不可用，粘贴一个 refresh_token 是唯一现实的登录方式。
+-->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:scrollbars="none">
 
     <LinearLayout
         android:id="@+id/bottom_linear"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:gravity="center_vertical"
         android:orientation="vertical"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent">
+        android:paddingHorizontal="36dp"
+        android:paddingVertical="40dp">
+
+        <!-- ── Refresh Token 快捷登录（首选） ───────────────────────────── -->
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:alpha="0.85"
+            android:gravity="center"
+            android:text="@string/refresh_token_login_entry"
+            android:textColor="@color/white"
+            android:textSize="12sp" />
+
+        <EditText
+            android:id="@+id/token_input"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/round_corner_white_r20"
+            android:hint="@string/refresh_token_dialog_hint"
+            android:importantForAutofill="no"
+            android:imeOptions="actionDone"
+            android:inputType="textVisiblePassword"
+            android:maxLines="1"
+            android:paddingHorizontal="14dp"
+            android:singleLine="true"
+            android:textColor="@color/black"
+            android:textColorHint="#99000000"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/token_login_button"
+            style="@style/textMontserratSemiBold"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/round_corner_white_r20"
+            android:gravity="center"
+            android:text="@string/wearos_token_login_button"
+            android:textColor="@color/black"
+            android:textSize="14sp" />
+
+        <Space
+            android:layout_width="match_parent"
+            android:layout_height="18dp" />
+
+        <!-- ── 浏览器 OAuth（表上基本走不通，保留兜底） ─────────────────── -->
 
         <TextView
             android:id="@+id/login_button"
             style="@style/textMontserratSemiBold"
             android:layout_width="match_parent"
-            android:layout_height="50dp"
-            android:layout_marginHorizontal="30dp"
+            android:layout_height="44dp"
             android:layout_marginBottom="10dp"
             android:background="@drawable/round_corner_white_r20"
             android:gravity="center"
             android:text="@string/now_login"
             android:textColor="@color/black"
-            android:textSize="16sp" />
+            android:textSize="14sp" />
 
         <TextView
             android:id="@+id/sign_button"
             style="@style/textMontserratSemiBold"
             android:layout_width="match_parent"
-            android:layout_height="50dp"
-            android:layout_marginHorizontal="30dp"
+            android:layout_height="44dp"
             android:layout_marginBottom="10dp"
             android:background="@drawable/round_corner_white_r20"
             android:gravity="center"
             android:text="@string/now_sign"
             android:textColor="@color/black"
-            android:textSize="16sp" />
+            android:textSize="14sp" />
 
         <TextView
             android:id="@+id/restore_from_email"
@@ -57,20 +114,16 @@
         <LinearLayout
             android:id="@+id/checkbox_one"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="20dp"
-            android:layout_marginEnd="34dp">
+            android:layout_height="wrap_content">
 
             <FrameLayout
-                android:layout_width="40dp"
-                android:layout_height="40dp">
+                android:layout_width="36dp"
+                android:layout_height="36dp">
 
                 <ImageView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="center_horizontal"
-                    android:layout_marginStart="4dp"
-                    android:layout_marginTop="12dp"
+                    android:layout_gravity="center"
                     android:src="@drawable/terms_checkbox" />
 
             </FrameLayout>
@@ -79,11 +132,9 @@
                 android:id="@+id/first_text"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
                 android:textColor="@color/white"
                 android:textSize="12sp" />
         </LinearLayout>
 
     </LinearLayout>
-
-</androidx.constraintlayout.widget.ConstraintLayout>
+</ScrollView>

@@ -23,6 +23,8 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.viewbinding.ViewBinding;
 import androidx.fragment.app.FragmentActivity;
@@ -45,25 +47,48 @@ public abstract class BaseActivity<Layout extends ViewBinding> extends AppCompat
     protected String className = this.getClass().getSimpleName() + " ";
 
     /**
-     * 圆屏内接矩形余量比例：圆的内接正方形边长 = 直径 / √2，单边收掉的量是
-     * {@code (1 - 1/√2) / 2 ≈ 0.1464}。见 {@link #applyRoundScreenSafeArea()}。
+     * Wear OS 全局 UI 缩放。
+     *
+     * <p>表盘物理宽度只有 ~1.4 英寸（约 450px / 320dpi），按手机密度渲染出来的 16sp 正文、
+     * 50dp 按钮、56dp 列表图在这块屏上会「只放得下一屏两个按钮」。这里把整窗 density 压到
+     * 62%，字号再单独压到 85%，等于把所有 dp/sp 尺寸一次性等比缩小 —— 比重写几十个布局稳定，
+     * 且新加的页面自动继承。
+     *
+     * <p>只动 {@code configuration} 的 densityDpi / fontScale，不改语言与其它属性；
+     * 用 {@code createConfigurationContext} 而不调 {@code Resources.updateConfiguration}
+     * （后者全局生效、会把其他进程/Activity 一起改掉，也会绕过 AppCompat 的 locale 包装）。
      */
-    public static final float ROUND_SCREEN_INSET_RATIO = 0.146f;
-
-    public static final int ASK_URI = 42;
-    private FeedBack mFeedBack;
-    @Nullable
-    private SafGrantInterceptor mSafGrantInterceptor;
+    public static final float DENSITY_SCALE = 0.62f;
+    public static final float FONT_SCALE = 0.85f;
 
     /**
      * 把 MMKV 里持久化的 locale tag 转成 Configuration 包到 base context 上。
      * 这是「FragmentLogin 选完语言不 recreate、直接 startActivity 进下一页」也能正确显示语言的根。
      * AppCompat 自己的 per-app locale 持久化在 onboarding 那条路径上是空的（我们故意没调
      * setApplicationLocales 以避开 recreate），所以必须由这里兜底。
+     *
+     * <p>Wear OS 分支在此基础上再叠一层「手表尺寸」的密度/字号缩放，见 {@link #applyWatchUiScale}。
      */
     @Override
     protected void attachBaseContext(Context newBase) {
-        super.attachBaseContext(ceui.pixiv.i18n.AppLocales.INSTANCE.wrapWithSavedLocale(newBase));
+        Context localized = ceui.pixiv.i18n.AppLocales.INSTANCE.wrapWithSavedLocale(newBase);
+        super.attachBaseContext(applyWatchUiScale(localized));
+    }
+
+    /** 见 {@link #DENSITY_SCALE}。失败就原样返回，绝不让缩放把 Activity 起崩。 */
+    public static Context applyWatchUiScale(Context base) {
+        try {
+            android.content.res.Configuration config =
+                    new android.content.res.Configuration(base.getResources().getConfiguration());
+            int scaledDpi = Math.round(config.densityDpi * DENSITY_SCALE);
+            // Android 只保证 120 以上密度可用；再低会算不出可用像素尺寸。
+            config.densityDpi = Math.max(120, scaledDpi);
+            config.fontScale = FONT_SCALE;
+            return base.createConfigurationContext(config);
+        } catch (Throwable t) {
+            t.printStackTrace();
+            return base;
+        }
     }
 
     @Override
@@ -114,7 +139,7 @@ public abstract class BaseActivity<Layout extends ViewBinding> extends AppCompat
             }
 
             // Wear OS 圆屏：内容统一收进表盘内接矩形，纯黑底衬托 AMOLED。
-            applyRoundScreenSafeArea();
+            applyWatchFullBleed();
             applyToolbarInsets();
             initModel();
             initView();
@@ -147,28 +172,77 @@ public abstract class BaseActivity<Layout extends ViewBinding> extends AppCompat
     }
 
     /**
-     * Wear OS 圆屏「内接安全区」。
+     * Wear OS 全幅沉浸：**不加任何四周内边距**。
      *
-     * <p>圆表盘会把方屏布局的四角切掉：标题首字、卡片边角、按钮末尾都会被圆形 LCD 吃掉。
-     * 圆的内接正方形边长 = 直径 / √2，所以单边要留出的余量是
-     * {@code (1 - 1/√2) / 2 ≈ 0.146} 倍屏宽（{@link #ROUND_SCREEN_INSET_RATIO}）。
-     * 这里对 {@code android.R.id.content} 加等量 padding，并把底色刷成纯黑，让裁切区和内容
-     * 之间是 AMOLED 不发光区域：不漏字，也不点灯。
+     * <p>早期版本用「圆内接正方形」的思路给 {@code android.R.id.content} 加了
+     * {@code width * 0.146} 的四边 padding，结果是把圆形表盘切成中间一个小方块：
+     * 瀑布流两侧出现两道宽黑边，插画永远铺不到表盘边缘，圆屏的观感全毁。
      *
-     * <p>只动 padding / 背景，不消费 WindowInsets，后续 {@link #applyToolbarInsets()} 与各页面
-     * 自己的 insets 分发照常；{@code clipToPadding=false} 保留列表滚到边缘的视觉效果。
+     * <p>现在反过来做：内容铺满整块屏幕（{@code padding = 0}、纯黑底、{@code clipToPadding=false}），
+     * 靠**每个控件自己**收进内圈来避让圆弧 ——
+     * 列表用 44dp/48dp 的上下 padding 让首尾卡片滚到屏幕中央，
+     * Toolbar 用 42dp 左右内边距、底栏用 44dp 外边距向圆心聚拢，见
+     * {@link #applyWatchToolbar(View)} 与 MainActivity 的底栏。
+     *
+     * <p>同时隐藏系统栏并保持 {@code BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE}：
+     * 手表本来没有状态栏，个别 OEM 会在 DND / 低电量时插一条占用屏高的系统条。
      */
-    protected void applyRoundScreenSafeArea() {
+    protected void applyWatchFullBleed() {
         try {
             ViewGroup content = findViewById(android.R.id.content);
-            if (content == null) {
-                return;
+            if (content != null) {
+                content.setBackgroundColor(Color.BLACK);
+                content.setClipToPadding(false);
+                content.setClipChildren(false);
+                content.setPadding(0, 0, 0, 0);
             }
-            int width = getResources().getDisplayMetrics().widthPixels;
-            int inset = (int) (width * ROUND_SCREEN_INSET_RATIO);
-            content.setBackgroundColor(Color.BLACK);
-            content.setClipToPadding(false);
-            content.setPadding(inset, inset, inset, inset);
+            WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+            WindowInsetsControllerCompat controller =
+                    WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+            if (controller != null) {
+                controller.hide(WindowInsetsCompat.Type.systemBars());
+                controller.setSystemBarsBehavior(
+                        WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
+        } catch (Throwable t) {
+            t.printStackTrace();
+        }
+    }
+
+    /** Toolbar 圆形收拢参数，见 {@link #applyWatchToolbar(View)}。 */
+    public static final int WATCH_TOOLBAR_HEIGHT_DP = 34;
+    public static final int WATCH_TOOLBAR_PADDING_H_DP = 42;
+
+    /**
+     * 顶部 Toolbar / 搜索栏向屏幕正上方的圆弧中心收拢。
+     *
+     * <p>表盘顶部是一条弧：贴边摆放的标题、返回箭头、菜单键会被弧线切掉一半。
+     * 把高度压到 34dp、左右各留 42dp（约等于圆在 y≈顶部区域的内接宽度差），
+     * 内容就全部落在弧线以内；宽度仍 match_parent，所以左右留白是「黑底」而不是「白块」。
+     *
+     * <p>不隐藏返回箭头：手表上唯一的返回手段就是它和系统手势，删了会有页面退不出去。
+     */
+    public static void applyWatchToolbar(@Nullable View toolbar) {
+        if (toolbar == null) {
+            return;
+        }
+        try {
+            int heightPx = Math.round(WATCH_TOOLBAR_HEIGHT_DP
+                    * toolbar.getResources().getDisplayMetrics().density);
+            ViewGroup.LayoutParams lp = toolbar.getLayoutParams();
+            if (lp != null) {
+                lp.height = heightPx;
+                toolbar.setLayoutParams(lp);
+            }
+            int padH = Math.round(WATCH_TOOLBAR_PADDING_H_DP
+                    * toolbar.getResources().getDisplayMetrics().density);
+            toolbar.setPadding(padH, 0, padH, 0);
+            if (toolbar instanceof androidx.appcompat.widget.Toolbar) {
+                androidx.appcompat.widget.Toolbar bar = (androidx.appcompat.widget.Toolbar) toolbar;
+                // 表上纵向空间按 10dp 计：标题 + 副标题两行一定被裁，副标题一律去掉。
+                bar.setSubtitle(null);
+                bar.setMinimumHeight(heightPx);
+            }
         } catch (Throwable t) {
             t.printStackTrace();
         }
@@ -180,8 +254,10 @@ public abstract class BaseActivity<Layout extends ViewBinding> extends AppCompat
         }
         View toolbar = baseBind.getRoot().findViewById(R.id.toolbar);
         if (toolbar == null || !toolbar.getFitsSystemWindows()) {
+            applyWatchToolbar(toolbar);
             return;
         }
+        applyWatchToolbar(toolbar);
         ViewCompat.setOnApplyWindowInsetsListener(toolbar, (v, windowInsets) -> {
             Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
             v.setPadding(v.getPaddingLeft(), insets.top, v.getPaddingRight(), 0);
