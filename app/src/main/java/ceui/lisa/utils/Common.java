@@ -171,12 +171,28 @@ public class Common {
         Log.d("==SHAFT==>", String.valueOf(t));
     }
 
+    /**
+     * Toast 兜底。
+     *
+     * <p>Wear OS 上弹 toast 会走系统的 Wear 通知样式；个别表型 / 定制 ROM 上
+     * {@code Toast.show()} 会抛 {@code RuntimeException("setView must have been called")}
+     * 或 BadTokenException，把整个进程带崩。提示文案永远不该比业务更重要，
+     * 这里统一吞掉异常并记一条日志。
+     */
+    private static void safeToast(Runnable show) {
+        try {
+            show.run();
+        } catch (Throwable t) {
+            Log.w("Common", "toast failed: " + t);
+        }
+    }
+
     public static <T> void showToast(T t) {
-        Toaster.show(t);
+        safeToast(() -> Toaster.show(t));
     }
 
     public static void showToast(int id) {
-        Toaster.show(id);
+        safeToast(() -> Toaster.show(id));
     }
 
     /**
@@ -192,7 +208,7 @@ public class Common {
      * */
     //2成功， 3失败， 4info
     public static <T> void showToast(T t, int type) {
-        Toaster.show(t);
+        safeToast(() -> Toaster.show(t));
     }
 
     public static String getAppVersionCode(Context context) {
@@ -226,13 +242,14 @@ public class Common {
     }
 
     public static <T> void showToast(T t, boolean isLong) {
-        if (isLong) {
-            Toaster.showLong(t);
-        } else {
-            Toaster.showShort(t);
-        }
+        safeToast(() -> {
+            if (isLong) {
+                Toaster.showLong(t);
+            } else {
+                Toaster.showShort(t);
+            }
+        });
     }
-
     public static void copy(Context context, String s) {
         ClipBoardUtils.putTextIntoClipboard(context, s, true);
     }

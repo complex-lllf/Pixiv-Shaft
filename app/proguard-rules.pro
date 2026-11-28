@@ -270,3 +270,6 @@
 # AppTheme 的 viewInflaterClass 由 AppCompatDelegateImpl 按类名反射实例化；aapt 不会为 style
 # 里的类名生成 keep，丢了它 AppCompat 只打一行日志就退回默认 inflater，列表撞边触感静默失效。
 -keep class ceui.pixiv.widgets.ShaftViewInflater { public <init>(); }
+
+# Wear OS 自绘控件 / 新主界面：R8 后仍要能反射膨胀 XML 里的自定义 View
+-keep class ceui.pixiv.wearos.** { *; }

@@ -22,6 +22,7 @@ import ceui.lisa.core.Container
 import ceui.lisa.core.PageData
 import ceui.lisa.utils.GlideUtil
 import ceui.lisa.utils.Params
+import ceui.pixiv.session.SessionManager
 import ceui.pixiv.api.Client
 import ceui.pixiv.api.model.Illust
 import ceui.pixiv.ui.navigation.TemplateRoute
@@ -65,6 +66,14 @@ class WatchMainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 未登录直接进登录页：没有 token 就去打 /v1/illust/recommended 只会拿一串 401，
+        // 还会在首帧后弹一堆失败提示。登录成功后 OutWakeActivity 与 Common.restart()
+        // 都已指向 WatchMainActivity，用户会回到这里。
+        if (!SessionManager.isLoggedIn) {
+            openRoute(TemplateRoute.LOGIN)
+            finish()
+            return
+        }
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.decorView.setBackgroundColor(android.graphics.Color.BLACK)
         setContentView(R.layout.activity_watch_main)
