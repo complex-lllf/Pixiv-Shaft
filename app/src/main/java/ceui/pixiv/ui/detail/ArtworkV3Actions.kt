@@ -93,6 +93,7 @@ internal class ArtworkV3Actions(
         // 圆屏上正确做法是沿内壁圆弧摆按钮（见 ceui.pixiv.wearos.CircularArcEdgeLayout），
         // 这里先把它整块收掉，避免「看得见点不到」的死按钮。
         fabBar.binding.root.visibility = android.view.View.GONE
+        installWatchArcActions()
 
         // Wear OS：下载 FAB 整块隐藏（下载器已裁剪，见 WearOsConfig.DOWNLOAD_AND_UGOIRA_ENABLED）。
         // 隐藏而不是留死按钮：表上误触一个永远转圈的下载键比看不到它更糟。
@@ -102,6 +103,49 @@ internal class ArtworkV3Actions(
         bindDownload()
         bindDownloadFinishReceiver()
         bindBookmark()
+    }
+
+    /**
+     * Wear OS：详情页的操作按钮贴着表盘下半圆弧内壁排布。
+     *
+     * <p>原来的悬浮胶囊是横向长条，贴着 3 点钟边缘 —— 圆屏上它有一半在物理屏幕之外，
+     * 实机里就是「看得见、点不到」的那颗白心。改成极坐标摆放：按钮外缘贴内壁、不切角，
+     * 且不再遮挡画面中心。
+     *
+     * <ul>
+     *   <li>118°（约 7 点钟）：红心收藏 —— 复用被隐藏的 FAB 的点击逻辑，收藏态仍是同一份状态源</li>
+     *   <li>90°（6 点钟正中）：更多菜单 —— 分享 / 设壁纸 / 过滤等次级动作都在这里</li>
+     *   <li>62°（约 5 点钟）：返回 —— 手表上最常用的动作放在右手拇指够得到的一侧</li>
+     * </ul>
+     *
+     * <p>挂在 Fragment 自己的 View 上（而不是 Activity 的 content）：
+     * 页面销毁时按钮层跟着走，不会在 TemplateActivity 里留一层浮层。
+     */
+    private fun installWatchArcActions() {
+        try {
+            val root = fragment.requireView() as? android.view.ViewGroup ?: return
+            if (root.findViewWithTag<android.view.View>("wearos_arc_actions") != null) return
+            val arc = ceui.pixiv.wearos.CircularArcEdgeLayout(fragment.requireContext())
+            arc.tag = "wearos_arc_actions"
+            root.addView(
+                arc,
+                android.view.ViewGroup.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                ),
+            )
+            arc.addCircleButton(R.drawable.ic_like_heart_fill, 118f, "收藏") {
+                fabBar.binding.fabBookmark.performClick()
+            }
+            arc.addCircleButton(R.drawable.ic_share_black_24dp, 90f, "更多") {
+                showMoreMenu()
+            }
+            arc.addCircleButton(R.drawable.ic_more_vert_black_24dp, 62f, "返回") {
+                fragment.requireActivity().onBackPressedDispatcher.onBackPressed()
+            }
+        } catch (t: Throwable) {
+            t.printStackTrace()
+        }
     }
 
     private fun bindDownload() {
