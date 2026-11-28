@@ -89,6 +89,11 @@ internal class ArtworkV3Actions(
 
     /** 下载 / 收藏按钮的单击与长按,以及下载完成广播。 */
     fun bindFabBar() {
+        // Wear OS：整条悬浮胶囊贴死 3 点钟边缘，有一半在物理屏幕之外（实机截图里那颗白心）。
+        // 圆屏上正确做法是沿内壁圆弧摆按钮（见 ceui.pixiv.wearos.CircularArcEdgeLayout），
+        // 这里先把它整块收掉，避免「看得见点不到」的死按钮。
+        fabBar.binding.root.visibility = android.view.View.GONE
+
         // Wear OS：下载 FAB 整块隐藏（下载器已裁剪，见 WearOsConfig.DOWNLOAD_AND_UGOIRA_ENABLED）。
         // 隐藏而不是留死按钮：表上误触一个永远转圈的下载键比看不到它更糟。
         if (ceui.pixiv.wearos.WearOsConfig.DOWNLOAD_AND_UGOIRA_ENABLED.not()) {

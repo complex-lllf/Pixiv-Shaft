@@ -265,6 +265,7 @@ public class MainActivity extends BaseActivity<ActivityCoverBinding>
 
     @Override
     protected void initView() {
+        installWatchArcUi();
         baseBind.drawerLayout.setScrimColor(Color.TRANSPARENT);
 
         setUpAutoHidingBottomBar();
@@ -489,6 +490,82 @@ public class MainActivity extends BaseActivity<ActivityCoverBinding>
         if (menuId == R.id.action_4) return "home_r18";
         if (menuId == R.id.action_5) return "home_me";
         return "home";
+    }
+
+    /** 表盘内壁圆弧按钮层（见 installWatchArcUi）。 */
+    private ceui.pixiv.wearos.CircularArcEdgeLayout watchArc = null;
+
+    /**
+     * Wear OS：把「矩形底栏 + 顶栏右上角图标」换成沿表盘内壁圆弧排列的圆形按钮。
+     *
+     * <p>圆屏上贴角控件的问题不是「丑」，而是点不到：3 点钟位置的悬浮按钮有一半落在物理屏幕
+     * 之外，触摸事件根本不会命中；顶栏右上角的「更多」同理。所以导航整体搬到
+     * ceui.pixiv.wearos.CircularArcEdgeLayout：按钮圆心落在 R - 半个按钮 - 6dp 的轨道上，
+     * 外缘贴着内壁但不切角，中央整块留给插画。
+     *
+     * <p>角度按屏幕坐标系（3 点钟 = 0°、6 点钟 = 90°、12 点钟 = 270°）：
+     * 顶部 235° / 270° / 305°（搜索 / 以图搜图 / 菜单），
+     * 底部 126° / 102° / 78° / 54°（推荐 / 榜单 / 搜索 / 我的）。
+     *
+     * <p>原底栏只是 GONE 而不是移除：它的 tab 选中态、insets 分发、崩溃兜底都还在，
+     * 这里只换「呈现方式」，不动 ViewPager / 抽屉的既有契约。
+     */
+    private void installWatchArcUi() {
+        if (watchArc != null) {
+            return;
+        }
+        try {
+            baseBind.bottomBarFrame.setVisibility(View.GONE);
+            View toolbar = findViewById(R.id.toolbar);
+            if (toolbar != null) {
+                toolbar.setVisibility(View.GONE);
+            }
+
+            final ceui.pixiv.wearos.CircularArcEdgeLayout arc =
+                    new ceui.pixiv.wearos.CircularArcEdgeLayout(this);
+            baseBind.drawerLayout.addView(
+                    arc,
+                    new android.widget.FrameLayout.LayoutParams(
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT));
+            watchArc = arc;
+
+            // 底部内圆弧：四个主入口
+            arc.addCircleButton(R.drawable.ic_baseline_star_24, 126f, "推荐",
+                    () -> selectTabByMenuId(R.id.action_1));
+            arc.addCircleButton(R.drawable.ic_collections_black_24dp, 102f, "榜单",
+                    () -> selectTabByMenuId(R.id.action_2));
+            arc.addCircleButton(R.drawable.ic_setcat_search, 78f, "搜索",
+                    this::openSearchPage);
+            arc.addCircleButton(R.drawable.ic_setcat_person, 54f, "我的",
+                    this::selectMeTab);
+
+            // 顶部内圆弧：原来挤在顶栏右上角的三颗
+            arc.addCircleButton(R.drawable.ic_setcat_search, 235f, "搜索",
+                    this::openSearchPage);
+            arc.addCircleButton(R.drawable.ic_setcat_photo, 270f, "以图搜图",
+                    this::selectPhoto);
+            arc.addCircleButton(R.drawable.ic_more_vert_black_24dp, 305f, "更多",
+                    this::openDrawerMenu);
+        } catch (Throwable t) {
+            t.printStackTrace();
+        }
+    }
+
+    private void openSearchPage() {
+        startActivity(new Intent(mContext, SearchActivity.class));
+    }
+
+    private void selectMeTab() {
+        if (tabMenuIds != null && tabMenuIds.length > 0) {
+            selectTabByMenuId(tabMenuIds[tabMenuIds.length - 1]);
+        }
+    }
+
+    private void openDrawerMenu() {
+        if (baseBind != null && baseBind.drawerLayout != null && !isDrawerOpen()) {
+            baseBind.drawerLayout.openDrawer(androidx.core.view.GravityCompat.START);
+        }
     }
 
     /** 底栏 / 侧栏点了某个 tab：切到它对应的页。 */
