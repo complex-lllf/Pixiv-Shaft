@@ -85,21 +85,51 @@ class WatchMainActivity : AppCompatActivity() {
         load(Source.RECOMMEND)
     }
 
-    /** 8 等分圆环：12 点起顺时针，覆盖浏览 / 工具两类入口。 */
+    /**
+     * 8 等分圆环：12 点起顺时针。
+     *
+     * <p>每一次点击都立刻给反馈（Toast + 扇区高亮），因为手表上没有 hover、
+     * 列表又可能已经停在同一份数据上 —— 静默执行会被当成「按钮点不了」。
+     */
     private fun installRing() {
-        // 每个扇区回调都包一层：任何一个源崩了都只影响那一次点击，不能带走整个主线程
-        val safe: (String, Runnable) -> Unit = { _, action -> action.run() }
-        ring.addItem(R.drawable.ic_baseline_star_24, "推荐") { load(Source.RECOMMEND) }
-        ring.addItem(R.drawable.ic_collections_black_24dp, "排行") { load(Source.RANK) }
-        ring.addItem(R.drawable.ic_setcat_person, "关注") { load(Source.FOLLOW) }
-        ring.addItem(R.drawable.ic_setcat_photo, "以图搜图") { openRoute(TemplateRoute.REVERSE_IMAGE_SEARCH) }
-        ring.addItem(R.drawable.ic_setcat_search, "搜索") {
-            runCatching { startActivity(Intent(this, WatchSearchActivity::class.java)) }
+        ring.addItem(R.drawable.ic_baseline_star_24, "推荐") {
+            WatchToast.show(this, "推荐", false)
+            load(Source.RECOMMEND)
         }
-        ring.addItem(R.drawable.ic_more_vert_black_24dp, "设置") { openRoute(TemplateRoute.SETTINGS) }
-        ring.addItem(R.drawable.ic_like_heart_fill, "收藏") { load(Source.BOOKMARK) }
-        ring.addItem(R.drawable.ic_setcat_photo, "刷新") { load(currentSource) }
+        ring.addItem(R.drawable.ic_collections_black_24dp, "排行") {
+            WatchToast.show(this, "今日排行", false)
+            load(Source.RANK)
+        }
+        ring.addItem(R.drawable.ic_setcat_person, "关注") {
+            WatchToast.show(this, "关注", false)
+            load(Source.FOLLOW)
+        }
+        ring.addItem(R.drawable.ic_setcat_photo, "以图搜图") {
+            WatchToast.show(this, "以图搜图", false)
+            launch(WatchReverseActivity::class.java)
+        }
+        ring.addItem(R.drawable.ic_setcat_search, "搜索") {
+            WatchToast.show(this, "搜索", false)
+            launch(WatchSearchActivity::class.java)
+        }
+        ring.addItem(R.drawable.ic_more_vert_black_24dp, "设置") {
+            WatchToast.show(this, "设置", false)
+            openRoute(TemplateRoute.SETTINGS)
+        }
+        ring.addItem(R.drawable.ic_like_heart_fill, "收藏") {
+            WatchToast.show(this, "我的收藏", false)
+            load(Source.BOOKMARK)
+        }
+        ring.addItem(R.drawable.ic_setcat_photo, "刷新") {
+            WatchToast.show(this, "刷新", false)
+            load(currentSource)
+        }
         ring.setSelectedIndex(0)
+    }
+
+    private fun launch(cls: Class<*>) {
+        runCatching { startActivity(Intent(this, cls)) }
+            .onFailure { t -> android.util.Log.w("WatchMain", "launch failed", t) }
     }
 
     private fun openRoute(route: TemplateRoute) {
@@ -148,21 +178,33 @@ class WatchMainActivity : AppCompatActivity() {
                 val items = runCatching { list.distinctBy { it.id } }.getOrDefault(emptyList())
                 adapter.submit(items)
                 if (items.isEmpty()) {
-                    showStatusQuietly(getString(R.string.empty_list_2))
+                    android.util.Log.w("WatchNet", "load " + source + " returned empty")
+                    showStatusQuietly(getString(R.string.empty_list_2) + " (" + source + ")")
                 } else {
                     hideStatus()
                     feed.scrollToPosition(0)
                 }
-            }.onFailure {
-                // 网络异常 / 401 都落这里：给一句中文提示，不弹 toast、不抛
+            }.onFailure { t ->
+                // 网络异常 / 401 都落这里：把真实原因打到日志与屏幕，别再静默成「明明没数据」
+                android.util.Log.w("WatchNet", "load " + source + " failed", t)
                 if (adapter.itemCount == 0) {
-                    showStatusQuietly(getString(R.string.empty_list_3))
+                    showStatusQuietly(getString(R.string.empty_list_3) + "
+" + describe(t))
                 }
             }
         }
     }
 
     /** UI 写入统一走这里：Activity 已销毁 / 视图已 detach 时静默丢弃，避免任何 BadToken 类崩溃。 */
+
+    /** 把异常压成一行人话：401 / 超时 / 解析错一眼能看出来。 */
+    private fun describe(t: Throwable): String {
+        val chain = generateSequence(t) { it.cause }.take(3).joinToString(" <- ") { e ->
+            e.javaClass.simpleName + ": " + (e.message ?: "")
+        }
+        return chain.take(160)
+    }
+
     private fun showStatusQuietly(text: String) {
         if (isFinishing || isDestroyed) return
         runCatching {
