@@ -149,8 +149,8 @@ public abstract class BaseFragment<Layout extends ViewBinding> extends Fragment 
     }
 
     /** Wear OS 列表安全带：上 44dp / 下 48dp，左右 0，且不裁切 padding 区，见 {@link #applyWatchListInsets(View)}。 */
-    public static final int WATCH_LIST_PADDING_TOP_DP = 64;
-    public static final int WATCH_LIST_PADDING_BOTTOM_DP = 52;
+    public static final int WATCH_LIST_PADDING_TOP_DP = 46;
+    public static final int WATCH_LIST_PADDING_BOTTOM_DP = 46;
 
     /**
      * 给视图树里所有 {@link androidx.recyclerview.widget.RecyclerView} 套上圆屏安全带。
