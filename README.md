@@ -90,4 +90,4 @@ Bash
 基于 CeuiLiSA/Pixiv-Shaft（classic 分支 4.9.11）修改，感谢原作者与所有贡献者的工作。
 
 本项目沿用上游 LICENSE 开源协议；Pixiv 相关商标及作品版权归 pixiv Inc. 所有，本客户端与官方无任何隶属关系。
-'''
+
