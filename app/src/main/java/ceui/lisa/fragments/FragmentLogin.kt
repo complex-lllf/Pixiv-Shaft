@@ -257,10 +257,18 @@ class FragmentLogin : BaseFragment<ActivityLoginBinding>() {
             baseBind.loginPage.bottomLinear.updateLayoutParams<ViewGroup.MarginLayoutParams> {
                 bottomMargin = dp(20f) + bars.bottom
             }
-            baseBind.loginPage.bottomLinear.apply {
-                setPadding(paddingLeft, paddingTop, paddingRight, bars.bottom)
-            }
+            // 不再给内容区叠 bottom padding：那会把「协议勾选」这一行顶到 ScrollView 之外。
+            // 底部留白统一由 page_login.xml 里 ScrollView 的 paddingBottom(72dp) + clipToPadding=false 承担，
+            // 可见区域仍然铺满到物理边缘，最后一行也能滚出来、停得住。
             insets
+        }
+        // 手表上软键盘几乎占满整块屏：登录页必须 adjustResize，让 ScrollView 真的变矮、可滚动，
+        // 而不是像 adjustPan 那样把整窗体上推、把底部协议勾选顶出屏幕。
+        try {
+            mActivity.window?.setSoftInputMode(
+                android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+            )
+        } catch (_: Exception) {
         }
     }
 
