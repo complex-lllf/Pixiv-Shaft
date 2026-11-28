@@ -1,38 +1,44 @@
 package ceui.pixiv.wearos
 
-import android.app.Activity
 import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.Modifier
 import ceui.lisa.activities.BaseActivity
-import ceui.lisa.utils.ReverseImage
 import ceui.pixiv.api.model.Illust
 import ceui.pixiv.session.SessionManager
+import ceui.pixiv.wearos.ui.ArtistScreen
 import ceui.pixiv.wearos.ui.DetailScreen
 import ceui.pixiv.wearos.ui.FeedSource
+import ceui.pixiv.wearos.ui.FollowingUsersScreen
 import ceui.pixiv.wearos.ui.HomeScreen
 import ceui.pixiv.wearos.ui.HomeState
+import ceui.pixiv.wearos.ui.ImageViewerScreen
 import ceui.pixiv.wearos.ui.LoginScreen
+import ceui.pixiv.wearos.ui.ProfileScreen
+import ceui.pixiv.wearos.ui.RelatedScreen
 import ceui.pixiv.wearos.ui.SearchScreen
-import ceui.pixiv.wearos.ui.SourceScreen
+import ceui.pixiv.wearos.ui.SeriesScreen
+import ceui.pixiv.wearos.ui.SettingsScreen
 import ceui.pixiv.wearos.ui.WatchAppTheme
+import ceui.pixiv.wearos.ui.WatchToastBus
+import ceui.pixiv.wearos.ui.WatchToastHost
 
 /**
- * Wear OS 唯一的 Activity —— Jetpack Compose for Wear OS Material 3 全家桶。
+ * Wear OS 唯一的 Activity —— 全部界面都是 Jetpack Compose for Wear OS Material 3。
  *
- * <p>整条界面链路（首页 / 来源 / 搜索 / 详情 / 登录）都在 Compose 里，页面切换是自己维护的
- * 一个小栈（手表上不需要 Navigation 那么重的图），返回键 / 侧滑返回由 [BackHandler] 兜住。
+ * <p>页面切换是内存里的一个小路由栈（手表上不需要 Navigation 那种图），返回键 / 侧滑返回由
+ * [BackHandler] 兜住；全局提示浮层 [WatchToastHost] 挂在这一层，任何页面都能弹。
  */
 class WatchComposeActivity : ComponentActivity() {
 
@@ -49,9 +55,15 @@ class WatchComposeActivity : ComponentActivity() {
 /** 手表端的路由。作品对象直接在内存里传，不走 Intent / Serializable。 */
 sealed interface WatchRoute {
     data object Home : WatchRoute
-    data object Sources : WatchRoute
-    data object Search : WatchRoute
+    data class Search(val word: String = "") : WatchRoute
     data class Detail(val illust: Illust) : WatchRoute
+    data class Viewer(val illust: Illust) : WatchRoute
+    data object Profile : WatchRoute
+    data object Settings : WatchRoute
+    data object FollowingUsers : WatchRoute
+    data class Artist(val userId: Long) : WatchRoute
+    data class Related(val illustId: Long) : WatchRoute
+    data class Series(val seriesId: Long) : WatchRoute
 }
 
 @Composable
@@ -59,61 +71,113 @@ private fun WatchApp() {
     var loggedIn by remember { mutableStateOf(SessionManager.isLoggedIn) }
     val stack = remember { mutableStateListOf<WatchRoute>(WatchRoute.Home) }
     val homeState = remember { HomeState() }
-    val context = LocalContext.current
-
-    // 以图搜图：系统图片选择器 → 复制进缓存 → 打开引擎上传页（链路沿用 ReverseImage）。
-    val reverseLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent(),
-    ) { uri ->
-        val activity = context as? Activity
-        if (uri != null && activity != null) {
-            runCatching {
-                ReverseImage.searchFrom(
-                    activity,
-                    uri,
-                    ReverseImage.ReverseProvider.SauceNao,
-                    null,
-                )
-            }
-        }
-    }
+    val toastState = WatchToastBus.state
 
     WatchAppTheme {
-        if (!loggedIn) {
-            LoginScreen(onLoggedIn = { loggedIn = true })
-            return@WatchAppTheme
-        }
+        Box(modifier = Modifier.fillMaxSize()) {
+            if (!loggedIn) {
+                LoginScreen(
+                    onLoggedIn = {
+                        homeState.source = FeedSource.RECOMMEND
+                        homeState.feed.reset()
+                        stack.clear()
+                        stack.add(WatchRoute.Home)
+                        loggedIn = true
+                    },
+                )
+            } else {
+                BackHandler(enabled = stack.size > 1) {
+                    stack.removeAt(stack.lastIndex)
+                }
+                val pop: () -> Unit = { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
+                val push: (WatchRoute) -> Unit = { route -> stack.add(route) }
+                val backToHome: () -> Unit = {
+                    stack.clear()
+                    stack.add(WatchRoute.Home)
+                }
 
-        BackHandler(enabled = stack.size > 1) {
-            stack.removeAt(stack.lastIndex)
-        }
+                when (val route = stack.last()) {
+                    WatchRoute.Home -> HomeScreen(
+                        state = homeState,
+                        onOpenSearch = { push(WatchRoute.Search()) },
+                        onOpenProfile = { push(WatchRoute.Profile) },
+                        onOpenDetail = { illust -> push(WatchRoute.Detail(illust)) },
+                    )
 
-        val pop: () -> Unit = { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
+                    is WatchRoute.Search -> SearchScreen(
+                        initialWord = route.word,
+                        onOpenDetail = { illust -> push(WatchRoute.Detail(illust)) },
+                        onBack = pop,
+                    )
 
-        when (val route = stack.last()) {
-            WatchRoute.Home -> HomeScreen(
-                state = homeState,
-                onOpenSource = { stack.add(WatchRoute.Sources) },
-                onOpenSearch = { stack.add(WatchRoute.Search) },
-                onOpenDetail = { illust -> stack.add(WatchRoute.Detail(illust)) },
-            )
+                    is WatchRoute.Detail -> DetailScreen(
+                        illust = route.illust,
+                        onBack = pop,
+                        onOpenViewer = { push(WatchRoute.Viewer(route.illust)) },
+                        onOpenArtist = { userId -> push(WatchRoute.Artist(userId)) },
+                        onOpenTag = { tag -> push(WatchRoute.Search(tag)) },
+                        onOpenRelated = { push(WatchRoute.Related(route.illust.id)) },
+                        onOpenSeries = { seriesId -> push(WatchRoute.Series(seriesId)) },
+                    )
 
-            WatchRoute.Sources -> SourceScreen(
-                current = homeState.source,
-                onPick = { picked: FeedSource ->
-                    homeState.source = picked
-                    pop()
-                },
-                onBack = pop,
-            )
+                    is WatchRoute.Viewer -> ImageViewerScreen(
+                        illust = route.illust,
+                        onBack = pop,
+                    )
 
-            WatchRoute.Search -> SearchScreen(
-                onOpenDetail = { illust -> stack.add(WatchRoute.Detail(illust)) },
-                onReverseSearch = { reverseLauncher.launch("image/*") },
-                onBack = pop,
-            )
+                    WatchRoute.Profile -> ProfileScreen(
+                        onOpenBookmarks = {
+                            homeState.source = FeedSource.BOOKMARK
+                            backToHome()
+                        },
+                        onOpenFollowingUsers = { push(WatchRoute.FollowingUsers) },
+                        onOpenSettings = { push(WatchRoute.Settings) },
+                        onLoggedOut = {
+                            homeState.feed.reset()
+                            homeState.source = FeedSource.RECOMMEND
+                            backToHome()
+                            loggedIn = false
+                        },
+                        onBack = pop,
+                    )
 
-            is WatchRoute.Detail -> DetailScreen(illust = route.illust, onBack = pop)
+                    WatchRoute.Settings -> SettingsScreen(
+                        onReLogin = {
+                            SessionManager.updateSession(null)
+                            homeState.feed.reset()
+                            homeState.source = FeedSource.RECOMMEND
+                            backToHome()
+                            loggedIn = false
+                        },
+                        onBack = pop,
+                    )
+
+                    WatchRoute.FollowingUsers -> FollowingUsersScreen(
+                        onOpenArtist = { userId -> push(WatchRoute.Artist(userId)) },
+                        onBack = pop,
+                    )
+
+                    is WatchRoute.Artist -> ArtistScreen(
+                        userId = route.userId,
+                        onOpenDetail = { illust -> push(WatchRoute.Detail(illust)) },
+                        onBack = pop,
+                    )
+
+                    is WatchRoute.Related -> RelatedScreen(
+                        illustId = route.illustId,
+                        onOpenDetail = { illust -> push(WatchRoute.Detail(illust)) },
+                        onBack = pop,
+                    )
+
+                    is WatchRoute.Series -> SeriesScreen(
+                        seriesId = route.seriesId,
+                        onOpenDetail = { illust -> push(WatchRoute.Detail(illust)) },
+                        onBack = pop,
+                    )
+                }
+            }
+
+            WatchToastHost(toastState)
         }
     }
 }
