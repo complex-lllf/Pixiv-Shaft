@@ -4,8 +4,8 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.os.Handler
+import com.google.android.material.color.MaterialColors
 import android.os.Looper
 import android.util.Log
 import android.view.Gravity
@@ -115,24 +115,56 @@ object WatchToast {
         }
     }
 
-    private fun buildLabel(activity: Activity, text: CharSequence): TextView {
+    /**
+     * 提示卡片：优先用官方 `MaterialCardView`（M3 填充卡：colorSurfaceContainerHigh 底、
+     * colorOutlineVariant 描边、官方圆角与水波纹容器语义）；宿主主题不是 Material 时
+     * （旧页面仍是 AppCompat 主题）退回一个纯色背景的 TextView —— 两种分支都**不用自绘
+     * GradientDrawable**。
+     */
+    private fun buildLabel(activity: Activity, text: CharSequence): View {
         val density = activity.resources.displayMetrics.density
         val padH = (DIMEN_DP * density).toInt()
         val padV = (8 * density).toInt()
-        val radius = (18 * density)
-        return TextView(activity).apply {
+
+        val label = TextView(activity).apply {
             this.text = text
-            setTextColor(Color.WHITE)
+            setTextColor(MaterialColors.getColor(
+                this,
+                com.google.android.material.R.attr.colorOnSurface,
+                Color.WHITE,
+            ))
             textSize = 11f
             gravity = Gravity.CENTER
             maxLines = 3
             setPadding(padH, padV, padH, padV)
-            background = GradientDrawable().apply {
-                cornerRadius = radius
-                setColor(0xF01E1F22.toInt())
-                setStroke((1 * density).toInt(), 0x33FFFFFF)
+        }
+
+        return runCatching {
+            val card = com.google.android.material.card.MaterialCardView(activity).apply {
+                radius = 20 * density
+                setCardBackgroundColor(MaterialColors.getColor(
+                    this,
+                    com.google.android.material.R.attr.colorSurfaceContainerHigh,
+                    0xFF1E1F22.toInt(),
+                ))
+                strokeColor = MaterialColors.getColor(
+                    this,
+                    com.google.android.material.R.attr.colorOutlineVariant,
+                    0x33FFFFFF,
+                )
+                strokeWidth = (1 * density).toInt()
+                cardElevation = 3 * density
+                addView(label)
             }
-            elevation = 6 * density
+            card
+        }.getOrElse {
+            // 非 Material 主题的宿主：纯色底，不要圆角自绘
+            label.setBackgroundColor(MaterialColors.getColor(
+                label,
+                com.google.android.material.R.attr.colorSurfaceContainerHigh,
+                0xFF1E1F22.toInt(),
+            ))
+            label
         }
     }
 

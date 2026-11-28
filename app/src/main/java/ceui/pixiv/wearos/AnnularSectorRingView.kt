@@ -59,7 +59,6 @@ class AnnularSectorRingView @JvmOverloads constructor(
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 0.8f * density
-        color = STROKE_COLOR
     }
     private val path = Path()
     private val outerRect = RectF()
@@ -139,9 +138,9 @@ class AnnularSectorRingView @JvmOverloads constructor(
             val isActive = index == selectedIndex
             val isPressed = index == pressedIndex
             fillPaint.color = when {
-                isPressed -> PRESSED_FILL
-                isActive -> ACTIVE_FILL
-                else -> NORMAL_FILL
+                isPressed -> themeColor(com.google.android.material.R.attr.colorSecondaryContainer, 0xFF4F378B.toInt())
+                isActive -> themeColor(com.google.android.material.R.attr.colorSecondaryContainer, 0xFF381E72.toInt())
+                else -> themeColor(com.google.android.material.R.attr.colorSurfaceContainer, 0xFF1B1C20.toInt())
             }
             path.reset()
             path.arcTo(outerRect, start + gapDeg, sweep - gapDeg * 2f, true)
@@ -151,7 +150,13 @@ class AnnularSectorRingView @JvmOverloads constructor(
             canvas.drawPath(path, strokePaint)
 
             val icon = items[index].icon ?: return@forEach
-            icon.setTint(if (isActive || isPressed) ACTIVE_ICON else NORMAL_ICON)
+            icon.setTint(
+                if (isActive || isPressed) {
+                    themeColor(com.google.android.material.R.attr.colorOnSecondaryContainer, 0xFFD0BCFF.toInt())
+                } else {
+                    themeColor(com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFFC4C7C5.toInt())
+                },
+            )
             val rad = Math.toRadians((start + sweep / 2f).toDouble())
             val ix = cx + (midR * cos(rad)).toFloat()
             val iy = cy + (midR * sin(rad)).toFloat()
@@ -226,6 +231,12 @@ class AnnularSectorRingView @JvmOverloads constructor(
         return if (index in items.indices) index else -1
     }
 
+
+    /** 从当前主题解析官方 M3 色槽；解析失败退回调用方给的兜底色。 */
+    private fun themeColor(attrRes: Int, fallback: Int): Int = runCatching {
+        com.google.android.material.color.MaterialColors.getColor(context, attrRes, fallback)
+    }.getOrDefault(fallback)
+
     companion object {
         /** 圆环带宽度：34dp。 */
         const val RING_WIDTH_DP = 34f
@@ -237,11 +248,5 @@ class AnnularSectorRingView @JvmOverloads constructor(
         /** 旧默认值保留为参考；实际用 [AnnularSectorRingView.itemBaseAngle] 计算。 */
         const val LEGACY_BASE_ANGLE = -112.5f
 
-        private const val NORMAL_FILL = 0xFF1B1C20.toInt()
-        private const val ACTIVE_FILL = 0xFF381E72.toInt()
-        private const val PRESSED_FILL = 0xFF4F378B.toInt()
-        private const val STROKE_COLOR = 0xFF2C2E33.toInt()
-        private const val NORMAL_ICON = 0xFFC4C7C5.toInt()
-        private const val ACTIVE_ICON = 0xFFD0BCFF.toInt()
     }
 }
