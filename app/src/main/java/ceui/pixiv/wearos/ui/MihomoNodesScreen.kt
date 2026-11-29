@@ -40,7 +40,7 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun MihomoNodesScreen(onBack: () -> Unit) {
-    val listState = rememberScalingLazyListState()
+    val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
     val scope = rememberCoroutineScope()
     var running by remember { mutableStateOf(WatchMihomo.isRunning()) }
     var syncing by remember { mutableStateOf(false) }

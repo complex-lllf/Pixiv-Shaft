@@ -50,7 +50,7 @@ fun FilePickerScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val listState = rememberScalingLazyListState()
+    val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
 
     var granted by remember { mutableStateOf(WatchMihomo.hasAllFilesAccess()) }
     var currentDir by remember { mutableStateOf(defaultDir()) }

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Favorite
@@ -167,7 +168,7 @@ fun HomeScreen(
     // 下拉刷新有两条路：这条 nestedScroll（主，吃列表上报的未消费位移）+
     // WatchPullToRefresh 的 pointerInput 旁路（辅，防止个别版本拿不到 leftover）。
     val pullThresholdPx = remember(density) { with(density) { 44.dp.toPx() } }
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberRefreshHaptic()
     val nestedScrollConnection = remember(hideThresholdPx, showThresholdPx, pullThresholdPx) {
         object : NestedScrollConnection {
             /**
@@ -193,7 +194,7 @@ fun HomeScreen(
                 if (pullProgress >= 1f) {
                     pullProgress = 0f
                     android.util.Log.i("WatchPull3", "TRIGGER refresh (nested scroll leftover)")
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    haptic()
                     refresh()
                 }
                 return Offset(0f, dy)
@@ -318,17 +319,33 @@ fun HomeScreen(
                     )
                 }
 
-                // 下拉进度 / 刷新中的圆环：跟着手势放大淡入，拉到阈值时正好最亮。
+                // 下拉进度 / 刷新中的圆环：跟着手势放大淡入。
+                // 位置必须在顶栏下方 —— 原来贴在最顶上（top = 6.dp），正好落在圆屏边缘和时间文字那里，
+                // 视觉上等于没有（用户看到的就是"没有转圈小圆钮"）。
                 if (pullProgress > 0.02f || feed.loading) {
                     val shown = if (feed.loading) 1f else pullProgress
-                    CircularProgressIndicator(
+                    Box(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
-                            .padding(top = 6.dp)
-                            .size((16 + 8 * shown).dp)
-                            .graphicsLayer { alpha = 0.25f + 0.75f * shown },
-                        strokeWidth = 2.dp,
-                    )
+                            .padding(top = 104.dp)
+                            .size(34.dp)
+                            .graphicsLayer {
+                                alpha = 0.35f + 0.65f * shown
+                                val scale = 0.75f + 0.25f * shown
+                                scaleX = scale
+                                scaleY = scale
+                            }
+                            .background(
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                shape = CircleShape,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(22.dp),
+                            strokeWidth = 2.5.dp,
+                        )
+                    }
                 }
 
                 AnimatedVisibility(
