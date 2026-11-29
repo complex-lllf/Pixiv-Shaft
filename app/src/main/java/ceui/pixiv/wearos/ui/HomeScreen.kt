@@ -147,22 +147,45 @@ fun HomeScreen(
         scope.launch { loadFeed(feed, state.source, state.rankMode, reset = false) }
     }
 
-    // 下拉刷新走 pointerInput 旁路观察（见 WatchPullToRefresh.kt），
-    // 这个 nestedScroll 只负责顶栏的收起 / 呼出。
-    val nestedScrollConnection = remember(hideThresholdPx, showThresholdPx) {
+    // 下拉刷新有两条路：这条 nestedScroll（主，吃列表上报的未消费位移）+
+    // WatchPullToRefresh 的 pointerInput 旁路（辅，防止个别版本拿不到 leftover）。
+    val pullThresholdPx = remember(density) { with(density) { 44.dp.toPx() } }
+    val haptic = LocalHapticFeedback.current
+    val nestedScrollConnection = remember(hideThresholdPx, showThresholdPx, pullThresholdPx) {
         object : NestedScrollConnection {
+            /**
+             * 到顶下拉时，列表自己消费不掉的那部分位移会以 `available` 的形式上报到这里
+             * （`overscrollEffect = null` 之后才看得到；之前被内层 overscroll 吃干净了）。
+             * 这条路比 pointerInput 更贴近列表语义，作为主触发通道。
+             */
             override fun onPostScroll(
                 consumed: Offset,
                 available: Offset,
                 source: NestedScrollSource,
             ): Offset {
-                if (available.y != 0f || consumed.y != 0f) {
-                    android.util.Log.i(
-                        "WatchPull3",
-                        "post consumed=${consumed.y} avail=${available.y} canBack=${listState.canScrollBackward}",
-                    )
+                val dy = available.y
+                android.util.Log.i(
+                    "WatchPull3",
+                    "post consumed=${consumed.y} avail=$dy canBack=${listState.canScrollBackward} " +
+                        "loading=${feed.loading}",
+                )
+                if (dy <= 0f || feed.loading || listState.canScrollBackward) {
+                    return Offset.Zero
                 }
-                return Offset.Zero
+                pullProgress = (pullProgress + dy / pullThresholdPx).coerceIn(0f, 1f)
+                if (pullProgress >= 1f) {
+                    pullProgress = 0f
+                    android.util.Log.i("WatchPull3", "TRIGGER refresh (nested scroll leftover)")
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    refresh()
+                }
+                return Offset(0f, dy)
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                // 手势结束（含轻扫）：把未拉满的进度清掉，避免下次轻触就触发。
+                pullProgress = 0f
+                return Velocity.Zero
             }
 
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
