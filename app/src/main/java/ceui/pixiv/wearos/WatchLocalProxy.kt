@@ -23,8 +23,22 @@ object WatchLocalProxy {
             return null
         }
         val parsed = parse(WatchPrefs.localProxyAddress) ?: return null
+        // 代理端口没人监听（通常是内核没跑）时不要挂代理，否则所有请求都会撞
+        // 「Failed to connect to 127.0.0.1:7890」，界面看起来像整个 App 坏了。
+        // 这里顺手把开关关掉，下一次请求就走直连。
+        if (!isListening(parsed.first, parsed.second)) {
+            runCatching { WatchPrefs.localProxyEnabled = false }
+            return null
+        }
         return Proxy(Proxy.Type.HTTP, InetSocketAddress(parsed.first, parsed.second))
     }
+
+    private fun isListening(host: String, port: Int): Boolean = runCatching {
+        java.net.Socket().use { socket ->
+            socket.connect(InetSocketAddress(host, port), 120)
+            true
+        }
+    }.getOrDefault(false)
 
     /** 是否应该用代理（给 Java 侧的直连开关判断用）。 */
     @JvmStatic
