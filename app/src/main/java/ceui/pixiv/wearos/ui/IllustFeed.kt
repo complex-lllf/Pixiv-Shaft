@@ -75,6 +75,14 @@ class IllustFeedState {
         loadedOnce = false
     }
 
+    /** 下拉刷新用：整页替换（`append` 是去重追加，刷新时看起来会像「什么都没发生」）。 */
+    fun replace(page: List<Illust>, next: String?) {
+        items = page
+        nextUrl = next?.takeIf { it.isNotBlank() }
+        finished = nextUrl == null
+        loadedOnce = true
+    }
+
     fun append(page: List<Illust>, next: String?) {
         items = (items + page).distinctBy { it.id }
         nextUrl = next?.takeIf { it.isNotBlank() }

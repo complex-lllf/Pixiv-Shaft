@@ -53,25 +53,29 @@ enum class SortOption(val label: String, val apiValue: String) {
 @Composable
 fun SearchScreen(
     initialWord: String,
+    session: SearchSession,
     onOpenDetail: (Illust) -> Unit,
     onBack: () -> Unit,
 ) {
-    val listState = rememberScalingLazyListState()
+    val listState = rememberRestoredScroll(session.scroll)
     val scope = rememberCoroutineScope()
-    val feed = rememberFeedState()
+    val feed = session.feed
 
-    var keyword by remember(initialWord) { mutableStateOf(initialWord) }
-    var target by remember { mutableStateOf(SearchTargetOption.PARTIAL) }
-    var sort by remember { mutableStateOf(SortOption.NEWEST) }
+    // 输入词 / 范围 / 排序都存在会话里：进详情再返回，输入框和结果都还在。
     var history by remember { mutableStateOf(WatchPrefs.searchHistory()) }
 
     val submit: () -> Unit = {
-        val word = keyword.trim()
+        val word = session.keyword.trim()
         if (word.isNotEmpty() && !feed.loading) {
             WatchPrefs.rememberSearch(word)
             history = WatchPrefs.searchHistory()
             feed.reset()
-            scope.launch { searchFirstPage(feed, word, target, sort) }
+            // 提交新关键词 → 列表回到顶部。
+            session.scroll.reset()
+            scope.launch {
+                runCatching { listState.scrollToItem(0) }
+                searchFirstPage(feed, word, session.target, session.sort)
+            }
         }
     }
     val loadMore: () -> Unit = {
@@ -91,7 +95,8 @@ fun SearchScreen(
     }
 
     LaunchedEffect(initialWord) {
-        if (initialWord.isNotBlank()) {
+        if (initialWord.isNotBlank() && feed.items.isEmpty()) {
+            session.keyword = initialWord
             submit()
         }
     }
@@ -128,8 +133,8 @@ fun SearchScreen(
                                 )
                             }
                             WatchTextField(
-                                value = keyword,
-                                onValueChange = { keyword = it },
+                                value = session.keyword,
+                                onValueChange = { session.keyword = it },
                                 placeholder = "标签 / 作品名",
                                 onSubmit = submit,
                                 modifier = Modifier.padding(top = 2.dp),
@@ -141,10 +146,10 @@ fun SearchScreen(
                                 SearchTargetOption.entries.forEach { option ->
                                     CompactButton(
                                         onClick = {
-                                            target = option
-                                            if (keyword.isNotBlank()) submit()
+                                            session.target = option
+                                            if (session.keyword.isNotBlank()) submit()
                                         },
-                                        colors = selectedButtonColors(option == target),
+                                        colors = selectedButtonColors(option == session.target),
                                         label = { Text(option.label) },
                                     )
                                 }
@@ -153,15 +158,15 @@ fun SearchScreen(
                                 SortOption.entries.forEach { option ->
                                     CompactButton(
                                         onClick = {
-                                            sort = option
-                                            if (keyword.isNotBlank()) submit()
+                                            session.sort = option
+                                            if (session.keyword.isNotBlank()) submit()
                                         },
-                                        colors = selectedButtonColors(option == sort),
+                                        colors = selectedButtonColors(option == session.sort),
                                         label = { Text(option.label) },
                                     )
                                 }
                             }
-                            if (history.isNotEmpty() && keyword.isBlank()) {
+                            if (history.isNotEmpty() && session.keyword.isBlank()) {
                                 Text(
                                     text = "最近搜索",
                                     style = MaterialTheme.typography.labelSmall,
@@ -171,7 +176,7 @@ fun SearchScreen(
                                 history.take(4).forEach { word ->
                                     CompactButton(
                                         onClick = {
-                                            keyword = word
+                                            session.keyword = word
                                             submit()
                                         },
                                         modifier = Modifier.fillMaxWidth(),

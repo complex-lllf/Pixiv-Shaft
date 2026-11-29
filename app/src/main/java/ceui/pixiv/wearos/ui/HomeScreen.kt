@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Favorite
@@ -37,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -44,6 +46,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
@@ -85,9 +88,18 @@ class HomeState {
     var rankMode by mutableStateOf(RankMode.DAY)
     val feed = IllustFeedState()
 
+    /**
+     * 首页列表的滚动位置。首页在进详情/看图时会被整个移出组合，列表 state 一起丢掉，
+     * 返回就弹回顶部；把位置放在这里的 HomeState 上（它活在 WatchApp 里）才能原地返回。
+     */
+    val scroll = WatchScrollMemory()
+
     /** 上一次真正拉过数据的组合；回到首页时用它判断「要不要重新拉」。 */
     var loadedSource: FeedSource? = null
     var loadedRankMode: RankMode? = null
+
+    /** 当前这一轮加载的 Job：切来源时先取消，避免上一来源的响应迟到写进新列表。 */
+    var loadJob: kotlinx.coroutines.Job? = null
 }
 
 /**
@@ -103,7 +115,7 @@ fun HomeScreen(
     onOpenProfile: () -> Unit,
     onOpenDetail: (Illust) -> Unit,
 ) {
-    val listState = rememberScalingLazyListState()
+    val listState = rememberRestoredScroll(state.scroll)
     val scope = rememberCoroutineScope()
     val feed = state.feed
 
@@ -111,15 +123,18 @@ fun HomeScreen(
     val density = LocalDensity.current
     var showTopBar by remember { mutableStateOf(true) }
     var scrollAccum by remember { mutableFloatStateOf(0f) }
-    var pullDistance by remember { mutableFloatStateOf(0f) }
-    var pullRefreshing by remember { mutableStateOf(false) }
+    var pullProgress by remember { mutableFloatStateOf(0f) }
     val hideThresholdPx = remember(density) { with(density) { 36.dp.toPx() } }
     val showThresholdPx = remember(density) { with(density) { 14.dp.toPx() } }
 
+    // 是否真的在列表最顶部。
+    //
+    // 这里**不能**用 `centerItemIndex`：`autoCentering = null` 时它表示视口中心那一项，
+    // 列表滚到最顶时它常常是 1 / 2 而不是 0，条件永远不成立 —— 上一版下拉刷新完全没反应就是
+    // 这个原因。`canScrollBackward` 由内层 LazyListState 直接给出，是官方语义上的「还能往上滚吗」，
+    // 到顶时必定为 false。
     val isAtTop by remember(listState) {
-        derivedStateOf {
-            listState.centerItemIndex == 0 && listState.centerItemScrollOffset <= 12
-        }
+        derivedStateOf { !listState.canScrollBackward }
     }
 
     LaunchedEffect(isAtTop) {
@@ -129,63 +144,95 @@ fun HomeScreen(
         }
     }
 
+    // 下拉刷新：整页替换首屏。必须走 replace 而不是 reset+append ——
+    // append 会按 id 去重，推荐流来回就是那几十条，刷新完列表看起来一模一样，
+    // 用户会以为「下拉没反应」。
     val refresh: () -> Unit = {
-        scope.launch { loadFeed(feed, state.source, state.rankMode, reset = true) }
+        if (!feed.loading) {
+            state.loadJob?.cancel()
+            state.loadJob = scope.launch {
+                feed.loading = true
+                feed.error = null
+                try {
+                    val page = fetchFirstPage(state.source, state.rankMode)
+                    feed.replace(page.first, page.second)
+                } catch (t: Throwable) {
+                    if (t is kotlinx.coroutines.CancellationException) throw t
+                    feed.error = "加载失败：" + (t.message ?: t.javaClass.simpleName)
+                } finally {
+                    feed.loading = false
+                }
+            }
+        }
     }
     val loadMore: () -> Unit = {
         scope.launch { loadFeed(feed, state.source, state.rankMode, reset = false) }
     }
 
-    val pullThresholdPx = remember(density) { with(density) { 40.dp.toPx() } }
-    val haptic = LocalHapticFeedback.current
-    val currentRefresh by rememberUpdatedState(newValue = refresh)
-
+    // 下拉刷新有两条路：这条 nestedScroll（主，吃列表上报的未消费位移）+
+    // WatchPullToRefresh 的 pointerInput 旁路（辅，防止个别版本拿不到 leftover）。
+    val pullThresholdPx = remember(density) { with(density) { 44.dp.toPx() } }
+    val haptic = rememberRefreshHaptic()
     val nestedScrollConnection = remember(hideThresholdPx, showThresholdPx, pullThresholdPx) {
         object : NestedScrollConnection {
+            /**
+             * 到顶下拉时，列表自己消费不掉的那部分位移会以 `available` 的形式上报到这里
+             * （`overscrollEffect = null` 之后才看得到；之前被内层 overscroll 吃干净了）。
+             * 这条路比 pointerInput 更贴近列表语义，作为主触发通道。
+             */
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                val dy = available.y
+                android.util.Log.i(
+                    "WatchPull3",
+                    "post consumed=${consumed.y} avail=$dy canBack=${listState.canScrollBackward} " +
+                        "loading=${feed.loading}",
+                )
+                if (dy <= 0f || feed.loading || listState.canScrollBackward) {
+                    return Offset.Zero
+                }
+                pullProgress = (pullProgress + dy / pullThresholdPx).coerceIn(0f, 1f)
+                if (pullProgress >= 1f) {
+                    pullProgress = 0f
+                    android.util.Log.i("WatchPull3", "TRIGGER refresh (nested scroll leftover)")
+                    haptic()
+                    refresh()
+                }
+                return Offset(0f, dy)
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                // 手势结束（含轻扫）：把未拉满的进度清掉，避免下次轻触就触发。
+                pullProgress = 0f
+                return Velocity.Zero
+            }
+
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 val dy = available.y
+                if (dy != 0f) {
+                    android.util.Log.i(
+                        "WatchPull3",
+                        "pre dy=$dy canBack=${listState.canScrollBackward} src=$source",
+                    )
+                }
                 if (dy < 0f) {
                     // 手指往上滑：顶栏收起
                     scrollAccum = if (scrollAccum < 0f) scrollAccum + dy else dy
                     if (scrollAccum <= -hideThresholdPx && !isAtTop) {
                         showTopBar = false
                     }
-                    pullDistance = 0f
-                    return Offset.Zero
-                }
-                if (dy == 0f) {
-                    return Offset.Zero
-                }
-
-                // 手指往下拉：先把顶栏呼出来
-                scrollAccum = if (scrollAccum > 0f) scrollAccum + dy else dy
-                if (scrollAccum >= showThresholdPx) {
-                    showTopBar = true
-                }
-
-                // 列表已经在最顶部，还继续往下拉 = 刷新手势。
-                // 必须在这里把滚动量**消费掉**：交给 ScalingLazyColumn 的话它自己会吃掉，
-                // onPostScroll 里就永远看不到这段位移（实测下拉无反应的根因）。
-                if (source == NestedScrollSource.UserInput && isAtTop && !pullRefreshing) {
-                    pullDistance = (pullDistance + dy).coerceAtMost(pullThresholdPx * 1.4f)
-                    if (pullDistance >= pullThresholdPx) {
-                        pullDistance = 0f
-                        pullRefreshing = true
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        currentRefresh()
+                } else if (dy > 0f) {
+                    // 手指往下拉：顶栏呼出
+                    scrollAccum = if (scrollAccum > 0f) scrollAccum + dy else dy
+                    if (scrollAccum >= showThresholdPx) {
+                        showTopBar = true
                     }
-                    return Offset(0f, dy)
                 }
                 return Offset.Zero
             }
-
-        }
-    }
-
-    // 刷新结束后解除「正在下拉刷新」的锁。
-    LaunchedEffect(feed.loading) {
-        if (!feed.loading) {
-            pullRefreshing = false
         }
     }
 
@@ -202,8 +249,14 @@ fun HomeScreen(
         if (needsLoad) {
             state.loadedSource = state.source
             state.loadedRankMode = state.rankMode
+            state.loadJob?.cancel()
             feed.reset()
-            loadFeed(feed, state.source, state.rankMode, reset = true)
+            // 换来源 / 换榜单周期 → 回到顶部（只有用户主动切换时才重置）。
+            state.scroll.reset()
+            scope.launch { runCatching { listState.scrollToItem(0) } }
+            state.loadJob = scope.launch {
+                loadFeed(feed, state.source, state.rankMode, reset = true)
+            }
         }
     }
 
@@ -217,11 +270,26 @@ fun HomeScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .nestedScroll(nestedScrollConnection),
+                    .nestedScroll(nestedScrollConnection)
+                    .then(
+                        rememberPullToRefreshModifier(
+                            listState = listState,
+                            isRefreshing = feed.loading,
+                            onRefresh = refresh,
+                            onProgress = { pullProgress = it },
+                        ),
+                    ),
             ) {
                 ScalingLazyColumn(
                     state = listState,
                     autoCentering = null,
+                    // 关键：把 Wear 自带的 overscroll 效果关掉。
+                    // ScalesLazyColumn 内部会挂一个 overscrollEffect
+                    // 它本身就是一个 nestedScroll 节点，并且是**内层**的 —— 到顶继续下拉时它先把这段位移
+                    // 吃掉（拉伸/回弹动画），外层 Box 的 onPreScroll 拿到的 available.y 就是 0，
+                    // 于是「在顶部 + 往下拉」这个分支永远进不去：下拉刷新怎么改都没反应。
+                    // 关掉后原始位移才会一路传到外层，手势才能真正被识别。
+                    overscrollEffect = null,
                     contentPadding = watchContentPadding(padding, extraTop = 96.dp),
                 ) {
                     if (state.source == FeedSource.RANK) {
@@ -258,16 +326,6 @@ fun HomeScreen(
                     )
                 }
 
-                if (pullDistance > 0f || (feed.loading && feed.loadedOnce)) {
-                    CircularProgressIndicator(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = 6.dp)
-                            .size(18.dp),
-                        strokeWidth = 2.dp,
-                    )
-                }
-
                 AnimatedVisibility(
                     visible = showTopBar,
                     modifier = Modifier.align(Alignment.TopCenter),
@@ -280,6 +338,35 @@ fun HomeScreen(
                         onSearch = onOpenSearch,
                         onProfile = onOpenProfile,
                     )
+                }
+
+                // 刷新指示器：**置顶**（放在顶栏之后声明 = 画在顶栏上面），位置贴屏幕最顶部居中。
+                // 之前两个坑：① 画在顶栏之前 → 被顶栏的渐变底挡住；② 贴 top = 6.dp 又太小 → 看不见。
+                // 现在固定 40dp 的高对比圆底 + 22dp 转圈，任何状态下都能一眼看到。
+                if (pullProgress > 0.02f || feed.loading) {
+                    val shown = if (feed.loading) 1f else pullProgress
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 12.dp)
+                            .size(40.dp)
+                            .graphicsLayer {
+                                alpha = 0.4f + 0.6f * shown
+                                val scale = 0.8f + 0.2f * shown
+                                scaleX = scale
+                                scaleY = scale
+                            }
+                            .background(
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                shape = CircleShape,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(24.dp),
+                            strokeWidth = 2.5.dp,
+                        )
+                    }
                 }
             }
         }
@@ -419,7 +506,13 @@ internal suspend fun loadFeed(
     }
     try {
         val page = if (reset) fetchFirstPage(source, rankMode) else fetchNextPage(feed.nextUrl)
-        feed.append(page.first, page.second)
+        if (reset) {
+            // 换来源 / 刷新：整页替换。用 append 的话，上一来源迟到的响应会混进来
+            // （实测「收藏页的作品出现在排行页」）。
+            feed.replace(page.first, page.second)
+        } else {
+            feed.append(page.first, page.second)
+        }
     } catch (t: Throwable) {
         if (t is CancellationException) throw t
         feed.error = "加载失败：" + (t.message ?: t.javaClass.simpleName)
