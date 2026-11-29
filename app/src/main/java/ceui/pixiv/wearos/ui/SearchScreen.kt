@@ -173,8 +173,21 @@ fun SearchScreen(
                                     icon = { Icon(Icons.Filled.Close, contentDescription = null) },
                                     label = { Text("返回") },
                                 )
-                                // 分词：把整句切成多个标签（空格分隔），pixiv 侧就是多标签搜索。
-                                // 只改输入框、不直接搜 —— 用户还要看一眼结果、必要时再改。
+                                CompactButton(
+                                    onClick = submit,
+                                    colors = ButtonDefaults.buttonColors(),
+                                    icon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                                    label = { Text("搜索") },
+                                )
+                            }
+                            // 分词单独占一行、做得宽一点：塞进上面那排会挤成三个小胶囊，
+                            // 圆表边缘还容易被裁掉，点起来很难受。
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 24.dp, end = 24.dp, top = 4.dp),
+                                horizontalArrangement = Arrangement.Center,
+                            ) {
                                 CompactButton(
                                     onClick = {
                                         val query = TagSplitter.toQuery(session.keyword)
@@ -182,13 +195,8 @@ fun SearchScreen(
                                             session.keyword = query
                                         }
                                     },
-                                    label = { Text("分词") },
-                                )
-                                CompactButton(
-                                    onClick = submit,
-                                    colors = ButtonDefaults.buttonColors(),
-                                    icon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                                    label = { Text("搜索") },
+                                    modifier = Modifier.fillMaxWidth(0.8f),
+                                    label = { Text("分词（切成多个标签）") },
                                 )
                             }
                             WatchTextField(
