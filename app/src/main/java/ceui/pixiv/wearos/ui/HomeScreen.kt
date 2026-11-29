@@ -140,8 +140,25 @@ fun HomeScreen(
         }
     }
 
+    // 下拉刷新：整页替换首屏。必须走 replace 而不是 reset+append ——
+    // append 会按 id 去重，推荐流来回就是那几十条，刷新完列表看起来一模一样，
+    // 用户会以为「下拉没反应」。
     val refresh: () -> Unit = {
-        scope.launch { loadFeed(feed, state.source, state.rankMode, reset = true) }
+        if (!feed.loading) {
+            scope.launch {
+                feed.loading = true
+                feed.error = null
+                try {
+                    val page = fetchFirstPage(state.source, state.rankMode)
+                    feed.replace(page.first, page.second)
+                } catch (t: Throwable) {
+                    if (t is kotlinx.coroutines.CancellationException) throw t
+                    feed.error = "加载失败：" + (t.message ?: t.javaClass.simpleName)
+                } finally {
+                    feed.loading = false
+                }
+            }
+        }
     }
     val loadMore: () -> Unit = {
         scope.launch { loadFeed(feed, state.source, state.rankMode, reset = false) }
