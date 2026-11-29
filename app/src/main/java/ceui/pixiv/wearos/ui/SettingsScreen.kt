@@ -155,7 +155,6 @@ fun SettingsScreen(
                                 scope.launch {
                                     WatchMihomo.start(context)
                                         .onSuccess { port ->
-                                            ceui.pixiv.wearos.WatchDiag.log("start success port=$port")
                                             mihomoRunning = true
                                             proxyEnabled = true
                                             WatchPrefs.localProxyAddress = "127.0.0.1:$port"

@@ -176,7 +176,6 @@ object WatchMihomo {
     /** 启动内核；返回实际监听端口。 */
     suspend fun start(context: Context): Result<Int> = withContext(Dispatchers.IO) {
         runCatching {
-            WatchDiag.log("start() called, isRunning=" + isRunning())
             if (isRunning()) {
                 return@runCatching activePort
             }
@@ -225,7 +224,6 @@ object WatchMihomo {
             activePort = port
             adoptedRunning = true
 
-            WatchDiag.log("spawned pid alive=" + isAlive(started) + " port=" + port)
             if (!waitForPort(port)) {
                 val exitCode = runCatching { started.exitValue() }.getOrNull()
                 android.util.Log.e(
@@ -239,7 +237,6 @@ object WatchMihomo {
                         "）：" + lastLines.ifEmpty { "内核没有任何输出" },
                 )
             }
-            WatchDiag.log("port ready: " + port)
             // 不需要重建任何 OkHttp client：代理是挂在 ProxySelector 上的动态决策，
             // 这里只要让缓存立刻失效，下一次请求就会走本地代理。
             WatchLocalProxy.invalidateCache()
