@@ -171,7 +171,7 @@ fun HomeScreen(
 
     // 下拉刷新有两条路：这条 nestedScroll（主，吃列表上报的未消费位移）+
     // WatchPullToRefresh 的 pointerInput 旁路（辅，防止个别版本拿不到 leftover）。
-    val pullThresholdPx = remember(density) { with(density) { 44.dp.toPx() } }
+    val pullThresholdPx = remember(density) { with(density) { 72.dp.toPx() } }
     val haptic = rememberRefreshHaptic()
     val nestedScrollConnection = remember(hideThresholdPx, showThresholdPx, pullThresholdPx) {
         object : NestedScrollConnection {

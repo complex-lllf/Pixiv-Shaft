@@ -38,7 +38,7 @@ fun rememberPullToRefreshModifier(
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
     onProgress: (Float) -> Unit,
-    threshold: Dp = 44.dp,
+    threshold: Dp = 72.dp,
 ): Modifier {
     val density = LocalDensity.current
     val haptic = rememberRefreshHaptic()
