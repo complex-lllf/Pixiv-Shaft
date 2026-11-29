@@ -128,9 +128,16 @@ object WatchMihomo {
             val binary = resolveBinary(context) ?: error("安装包里没有 mihomo 内核")
             binary.setExecutable(true, false)
 
-            val port = detectPort(config.readText(Charsets.UTF_8))
-            readControllerConfig(config.readText(Charsets.UTF_8))
+            val configText = config.readText(Charsets.UTF_8)
+            val port = detectPort(configText)
+            readControllerConfig(configText)
             val dir = homeDir(context)
+            android.util.Log.i(
+                "WatchMihomo",
+                "start bin=${binary.absolutePath} port=$port ctrl=$controllerPort " +
+                    "secret=${if (controllerSecret.isEmpty()) "none" else "set"} cfg=${config.absolutePath} " +
+                    "size=${configText.length}",
+            )
             val started = ProcessBuilder(
                 binary.absolutePath,
                 "-d", dir.absolutePath,
@@ -141,21 +148,34 @@ object WatchMihomo {
 
             // 内核会把日志打到 stdout，读掉它，避免管道写满卡死（也方便排障）。
             Thread {
+                var lines = 0
                 runCatching {
                     started.inputStream.bufferedReader().forEachLine { line ->
-                        if (line.contains("error", ignoreCase = true)) {
-                            android.util.Log.w("WatchMihomo", line)
+                        // 前 80 行全记下来：内核起不来时这几行就是唯一线索
+                        // （之前只记含 error 的行，结果什么日志都看不到）。
+                        if (lines < 80) {
+                            android.util.Log.i("WatchMihomo", "core: " + line)
+                            lines++
                         }
                     }
                 }
+                android.util.Log.i("WatchMihomo", "core stdout closed after $lines lines")
             }.apply { isDaemon = true }.start()
 
             process = started
             activePort = port
 
             if (!waitForPort(port)) {
+                val exitCode = runCatching { started.exitValue() }.getOrNull()
+                android.util.Log.e(
+                    "WatchMihomo",
+                    "core did not listen on $port, exitCode=$exitCode alive=${isAlive(started)}",
+                )
                 stop()
-                error("内核没有在 ${STARTUP_TIMEOUT_MS / 1000}s 内监听 127.0.0.1:$port")
+                error(
+                    "内核没有在 " + STARTUP_TIMEOUT_MS / 1000 + "s 内监听 127.0.0.1:" + port +
+                        "（退出码 " + (exitCode?.toString() ?: "存活") + "）",
+                )
             }
             port
         }

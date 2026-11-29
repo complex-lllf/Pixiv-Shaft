@@ -52,6 +52,7 @@ fun rememberPullToRefreshModifier(
         Modifier.pointerInput(listState, thresholdPx) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                android.util.Log.i("WatchPull2", "DOWN at ${down.position}")
                 var pointerId: PointerId = down.id
                 var lastY = down.position.y
                 var accum = 0f
@@ -61,7 +62,9 @@ fun rememberPullToRefreshModifier(
                         val event = awaitPointerEvent(pass = PointerEventPass.Initial)
                         val pressed = event.changes.filter { it.pressed }
                         if (pressed.isEmpty()) {
+                            android.util.Log.i("WatchPull2", "UP accum=$accum threshold=$thresholdPx")
                             if (accum >= thresholdPx && !refreshing) {
+                                android.util.Log.i("WatchPull2", "TRIGGER refresh")
                                 refreshCallback()
                             }
                             break
@@ -80,12 +83,17 @@ fun rememberPullToRefreshModifier(
                             continue
                         }
 
+                        android.util.Log.i(
+                            "WatchPull2",
+                            "move dy=$dy accum=$accum canBack=${listState.canScrollBackward} refreshing=$refreshing",
+                        )
                         if (!listState.canScrollBackward && dy > 0f) {
                             // 到顶还继续往下拉：加一点阻尼，手感不至于一拉就满
                             accum = (accum + dy * 0.65f).coerceIn(0f, thresholdPx * 1.25f)
                             val progress = (accum / thresholdPx).coerceIn(0f, 1f)
                             progressCallback(progress)
                             if (progress >= 1f && !hapticFired) {
+                                android.util.Log.i("WatchPull2", "READY (haptic)")
                                 hapticFired = true
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             } else if (progress < 0.85f) {
