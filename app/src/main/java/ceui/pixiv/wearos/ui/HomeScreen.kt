@@ -319,35 +319,6 @@ fun HomeScreen(
                     )
                 }
 
-                // 下拉进度 / 刷新中的圆环：跟着手势放大淡入。
-                // 位置必须在顶栏下方 —— 原来贴在最顶上（top = 6.dp），正好落在圆屏边缘和时间文字那里，
-                // 视觉上等于没有（用户看到的就是"没有转圈小圆钮"）。
-                if (pullProgress > 0.02f || feed.loading) {
-                    val shown = if (feed.loading) 1f else pullProgress
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = 104.dp)
-                            .size(34.dp)
-                            .graphicsLayer {
-                                alpha = 0.35f + 0.65f * shown
-                                val scale = 0.75f + 0.25f * shown
-                                scaleX = scale
-                                scaleY = scale
-                            }
-                            .background(
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                shape = CircleShape,
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(22.dp),
-                            strokeWidth = 2.5.dp,
-                        )
-                    }
-                }
-
                 AnimatedVisibility(
                     visible = showTopBar,
                     modifier = Modifier.align(Alignment.TopCenter),
@@ -360,6 +331,35 @@ fun HomeScreen(
                         onSearch = onOpenSearch,
                         onProfile = onOpenProfile,
                     )
+                }
+
+                // 刷新指示器：**置顶**（放在顶栏之后声明 = 画在顶栏上面），位置贴屏幕最顶部居中。
+                // 之前两个坑：① 画在顶栏之前 → 被顶栏的渐变底挡住；② 贴 top = 6.dp 又太小 → 看不见。
+                // 现在固定 40dp 的高对比圆底 + 22dp 转圈，任何状态下都能一眼看到。
+                if (pullProgress > 0.02f || feed.loading) {
+                    val shown = if (feed.loading) 1f else pullProgress
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 12.dp)
+                            .size(40.dp)
+                            .graphicsLayer {
+                                alpha = 0.4f + 0.6f * shown
+                                val scale = 0.8f + 0.2f * shown
+                                scaleX = scale
+                                scaleY = scale
+                            }
+                            .background(
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                shape = CircleShape,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(24.dp),
+                            strokeWidth = 2.5.dp,
+                        )
+                    }
                 }
             }
         }
