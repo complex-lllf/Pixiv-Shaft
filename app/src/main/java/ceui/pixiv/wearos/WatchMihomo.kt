@@ -193,12 +193,17 @@ object WatchMihomo {
             )
             ensureGeoData(context, dir)
             val tmpDir = File(context.cacheDir, "mihomo_tmp").apply { mkdirs() }
+            // 关键：stdout/stderr 定向到**文件**，不要用管道。
+            // 启动内核后 App 会重启（代理要新进程才生效），管道读端一死，内核再打日志就是 EPIPE/SIGPIPE
+            // —— Go 在往 stdout 写失败时会直接退出，表现为「内核莫名其妙没了」。
+            val coreLog = File(dir, "core.log")
             val started = ProcessBuilder(
                 binary.absolutePath,
                 "-d", dir.absolutePath,
                 "-f", config.absolutePath,
             )
                 .redirectErrorStream(true)
+                .redirectOutput(ProcessBuilder.Redirect.appendTo(coreLog))
                 .apply {
                     // Go 运行时在 Android 上没有 /tmp；Android 也不给 App 设 HOME。
                     environment()["HOME"] = dir.absolutePath
@@ -208,26 +213,7 @@ object WatchMihomo {
                 }
                 .start()
 
-            // 内核会把日志打到 stdout，读掉它，避免管道写满卡死（也方便排障）。
-            val tail = java.util.ArrayDeque<String>()
-            Thread {
-                var lines = 0
-                runCatching {
-                    started.inputStream.bufferedReader().forEachLine { line ->
-                        if (lines < 200) {
-                            android.util.Log.i("WatchMihomo", "core: " + line)
-                            lines++
-                        }
-                        synchronized(tail) {
-                            if (tail.size >= 6) {
-                                tail.removeFirst()
-                            }
-                            tail.addLast(line)
-                        }
-                    }
-                }
-                android.util.Log.i("WatchMihomo", "core stdout closed after $lines lines")
-            }.apply { isDaemon = true }.start()
+            android.util.Log.i("WatchMihomo", "core log -> " + coreLog.absolutePath)
 
             process = started
             activePort = port
@@ -240,7 +226,7 @@ object WatchMihomo {
                     "core did not listen on $port, exitCode=$exitCode alive=${isAlive(started)}",
                 )
                 stop()
-                val lastLines = synchronized(tail) { tail.joinToString(" | ") }
+                val lastLines = tailCoreLog(coreLog, 4)
                 error(
                     "内核没起来（退出码 " + (exitCode?.toString() ?: "存活") + "，端口 " + port +
                         "）：" + lastLines.ifEmpty { "内核没有任何输出" },
@@ -322,6 +308,12 @@ object WatchMihomo {
             .filter { it.isNotEmpty() }
             .toList()
     }
+
+
+    /** 取内核日志文件最后几行（用于启动失败的 toast）。 */
+    private fun tailCoreLog(file: File, lines: Int): String = runCatching {
+        file.readLines().filter { it.isNotBlank() }.takeLast(lines).joinToString(" | ")
+    }.getOrDefault("")
 
     // ── 内部 ────────────────────────────────────────────────────────────
 
