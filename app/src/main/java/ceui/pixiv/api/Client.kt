@@ -187,6 +187,7 @@ class ClientManager {
      * 必须在 [applyDirectConnect] **之前**调用：改写后的域名（用户自建代理）不在 Cronet 的精确 host allowlist 内，直连拦截器会放行给
      * OkHttp 的系统 DNS/TLS， 二者共存互不干扰。
      */
+    @Suppress("unused")
     private fun applyAppApiProxy(builder: OkHttpClient.Builder) {
         if (Shaft.sSettings.isUseAppApiProxy) {
             builder.addInterceptor(AppApiProxyInterceptor())
@@ -194,8 +195,12 @@ class ClientManager {
     }
 
     private fun applyDirectConnect(builder: OkHttpClient.Builder) {
-        // 本地代理开启时直连让位：Cronet 自己管连接，会把代理绕过。
-        if (Shaft.sSettings.isDirectConnect && !WatchLocalProxy.isActive()) {
+        // 本地代理**开关**打开时不装 Cronet：Cronet 自己建连会绕过代理。
+        // 注意判断开关而不是端口探活 —— 探活会抖动，抖一次就把「直连」烧进 OkHttp 单例，
+        // 之后即使内核就绪也永远走代理（实测就是这个坑）。
+        // 代理开关在运行时变化也没关系：CronetInterceptor.intercept() 里还有一道
+        // WatchLocalProxy.isActive() 的动态让位。
+        if (Shaft.sSettings.isDirectConnect && !ceui.pixiv.wearos.WatchPrefs.localProxyEnabled) {
             CronetInterceptor.installOn(builder, Shaft.getContext())
         }
     }

@@ -137,6 +137,12 @@ public class CronetInterceptor implements Interceptor {
     @Override
     public Response intercept(Chain chain) throws IOException {
         Request request = chain.request();
+        // 本地代理激活时，Cronet 必须让位：它自己在 Engine 里建连，会绕过 OkHttp 的
+        // ProxySelector 路由。这里返回 chain.proceed() 让请求回到标准 OkHttp 链路，
+        // 由 WatchLocalProxy.selector 决定走 127.0.0.1:7890 还是直连。
+        if (ceui.pixiv.wearos.WatchLocalProxy.isActive()) {
+            return chain.proceed(request);
+        }
         if (!shouldInterceptHost(request.url().host())) {
             return chain.proceed(request);
         }
