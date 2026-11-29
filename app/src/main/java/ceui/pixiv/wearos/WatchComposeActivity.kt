@@ -25,6 +25,7 @@ import ceui.pixiv.wearos.ui.HomeScreen
 import ceui.pixiv.wearos.ui.HomeState
 import ceui.pixiv.wearos.ui.ImageViewerScreen
 import ceui.pixiv.wearos.ui.LoginScreen
+import ceui.pixiv.wearos.ui.MihomoNodesScreen
 import ceui.pixiv.wearos.ui.ProfileScreen
 import ceui.pixiv.wearos.ui.RelatedScreen
 import ceui.pixiv.wearos.ui.SearchScreen
@@ -60,6 +61,7 @@ sealed interface WatchRoute {
     data class Viewer(val illust: Illust) : WatchRoute
     data object Profile : WatchRoute
     data object Settings : WatchRoute
+    data object MihomoNodes : WatchRoute
     data object FollowingUsers : WatchRoute
     data class Artist(val userId: Long) : WatchRoute
     data class Related(val illustId: Long) : WatchRoute
@@ -149,8 +151,11 @@ private fun WatchApp() {
                             backToHome()
                             loggedIn = false
                         },
+                        onOpenNodes = { push(WatchRoute.MihomoNodes) },
                         onBack = pop,
                     )
+
+                    WatchRoute.MihomoNodes -> MihomoNodesScreen(onBack = pop)
 
                     WatchRoute.FollowingUsers -> FollowingUsersScreen(
                         onOpenArtist = { userId -> push(WatchRoute.Artist(userId)) },

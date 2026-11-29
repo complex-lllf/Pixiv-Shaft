@@ -51,6 +51,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun SettingsScreen(
     onReLogin: () -> Unit,
+    onOpenNodes: () -> Unit,
     onBack: () -> Unit,
 ) {
     val listState = rememberScalingLazyListState()
@@ -62,9 +63,8 @@ fun SettingsScreen(
     var proxyEnabled by remember { mutableStateOf(WatchPrefs.localProxyEnabled) }
     var mihomoRunning by remember { mutableStateOf(WatchMihomo.isRunning()) }
     var hasConfig by remember { mutableStateOf(WatchMihomo.hasConfig(context)) }
-    var showNodes by remember { mutableStateOf(false) }
 
-    // 内核在跑就把节点列表拉一次（并恢复上次手动选的节点）。
+    // 内核在跑就把节点列表拉一次（并恢复上次手动选的节点），设置页才好显示当前节点名。
     LaunchedEffect(mihomoRunning) {
         if (mihomoRunning) {
             MihomoNodes.sync(restoreSaved = true)
@@ -81,7 +81,6 @@ fun SettingsScreen(
                     .onSuccess { port ->
                         hasConfig = true
                         MihomoNodes.reset()
-                        showNodes = false
                         WatchToastBus.show("YAML 已导入，端口 $port")
                     }
                     .onFailure { error ->
@@ -151,7 +150,6 @@ fun SettingsScreen(
                             if (mihomoRunning) {
                                 WatchMihomo.stop()
                                 MihomoNodes.reset()
-                                showNodes = false
                                 mihomoRunning = false
                                 proxyEnabled = false
                                 WatchPrefs.localProxyEnabled = false
@@ -195,73 +193,17 @@ fun SettingsScreen(
                 }
                 if (mihomoRunning) {
                     item {
-                        Row(
+                        CompactButton(
+                            onClick = onOpenNodes,
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            CompactButton(
-                                onClick = {
-                                    showNodes = !showNodes
-                                    if (showNodes && MihomoNodes.availableNodes.isEmpty()) {
-                                        scope.launch { MihomoNodes.sync(restoreSaved = true) }
-                                    }
-                                },
-                                modifier = Modifier.weight(1f),
-                                colors = selectedButtonColors(showNodes),
-                                label = {
-                                    Text(
-                                        text = "节点：" + MihomoNodes.selectedProxy.ifEmpty { "选择" },
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                },
-                            )
-                            if (showNodes) {
-                                CompactButton(
-                                    onClick = { scope.launch { MihomoNodes.testAllDelays() } },
-                                    icon = { Icon(Icons.Filled.Speed, contentDescription = null) },
-                                    label = { Text(if (MihomoNodes.testingDelays) "测速中" else "测速") },
+                            label = {
+                                Text(
+                                    text = "代理节点：" + MihomoNodes.selectedProxy.ifEmpty { "未选择" },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
-                            }
-                        }
-                    }
-                    if (showNodes) {
-                        items(MihomoNodes.availableNodes, key = { it }) { node ->
-                            val isSelected = node == MihomoNodes.selectedProxy
-                            val delayMs = MihomoNodes.nodeDelays[node]
-                            CompactButton(
-                                onClick = {
-                                    scope.launch {
-                                        val ok = MihomoNodes.select(node)
-                                        WatchToastBus.show(if (ok) "已切至 " + node else "切换失败")
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = selectedButtonColors(isSelected),
-                                label = {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Text(
-                                            text = node,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.fillMaxWidth(0.72f),
-                                        )
-                                        if (delayMs != null) {
-                                            Text(
-                                                text = if (delayMs > 0) "${delayMs}ms" else "超时",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
-                                    }
-                                },
-                            )
-                        }
+                            },
+                        )
                     }
                 }
                 item {
