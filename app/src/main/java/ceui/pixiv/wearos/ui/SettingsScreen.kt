@@ -148,6 +148,8 @@ fun SettingsScreen(
                                 mihomoRunning = false
                                 proxyEnabled = false
                                 WatchPrefs.localProxyEnabled = false
+                                ceui.lisa.activities.Shaft.resetImageClient()
+                                ceui.pixiv.api.Client.reset()
                                 WatchToastBus.show("内核已停止")
                             } else {
                                 scope.launch {
@@ -158,7 +160,11 @@ fun SettingsScreen(
                                             WatchPrefs.localProxyAddress = "127.0.0.1:$port"
                                             WatchPrefs.localProxyEnabled = true
                                             MihomoNodes.sync(restoreSaved = true)
-                                            WatchToastBus.show("内核已启动：$port，重启中…")
+                                            // 图片/下载 client 是懒汉单例，必须在代理打开之后重建，
+                                            // 否则图片仍然走直连（接口正常、缩略图全灰）。
+                                            ceui.lisa.activities.Shaft.resetImageClient()
+                                            ceui.pixiv.api.Client.reset()
+                                            WatchToastBus.show("内核已启动：$port")
                                             ceui.lisa.utils.Common.restart()
                                         }
                                         .onFailure { error ->

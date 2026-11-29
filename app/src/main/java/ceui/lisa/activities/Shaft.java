@@ -959,6 +959,25 @@ public class Shaft extends Application implements ServicesProvider {
      * <p>synchronized：Glide 的 registry 初始化不保证在主线程，两个调用方可能并发首次
      * 触发，构建两个 client 会让连接池 / 进度拦截器各存一份。
      */
+    /**
+     * 丢掉缓存的图片/下载 client，下一次 {@link #getOkHttpClient()} 会重新构建。
+     *
+     * <p>应用内代理是「先启动内核、再把代理挂到 OkHttp」的顺序；这个 client 是懒汉单例，
+     * 如果它在代理打开之前就被 Glide 初始化用掉了，后面再开代理也不会生效（图全超时、接口却正常）。
+     * 启动/停止内核时重置它。
+     */
+    public synchronized void resetOkHttpClient() {
+        mOkHttpClient = null;
+    }
+
+    /** 给手表端 Kotlin 用的静态入口。 */
+    public static void resetImageClient() {
+        android.content.Context ctx = getContext();
+        if (ctx instanceof Shaft) {
+            ((Shaft) ctx).resetOkHttpClient();
+        }
+    }
+
     public synchronized OkHttpClient getOkHttpClient() {
         if (mOkHttpClient == null) {
             mOkHttpClient = buildOkHttpClient();
