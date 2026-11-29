@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -112,8 +113,7 @@ fun HomeScreen(
     val density = LocalDensity.current
     var showTopBar by remember { mutableStateOf(true) }
     var scrollAccum by remember { mutableFloatStateOf(0f) }
-    var pullDistance by remember { mutableFloatStateOf(0f) }
-    var pullRefreshing by remember { mutableStateOf(false) }
+    var pullProgress by remember { mutableFloatStateOf(0f) }
     val hideThresholdPx = remember(density) { with(density) { 36.dp.toPx() } }
     val showThresholdPx = remember(density) { with(density) { 14.dp.toPx() } }
 
@@ -141,77 +141,27 @@ fun HomeScreen(
         scope.launch { loadFeed(feed, state.source, state.rankMode, reset = false) }
     }
 
-    val pullThresholdPx = remember(density) { with(density) { 40.dp.toPx() } }
-    val haptic = LocalHapticFeedback.current
-    val currentRefresh by rememberUpdatedState(newValue = refresh)
-
-    val nestedScrollConnection = remember(hideThresholdPx, showThresholdPx, pullThresholdPx) {
+    // 下拉刷新走 pointerInput 旁路观察（见 WatchPullToRefresh.kt），
+    // 这个 nestedScroll 只负责顶栏的收起 / 呼出。
+    val nestedScrollConnection = remember(hideThresholdPx, showThresholdPx) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 val dy = available.y
-                if (dy != 0f) {
-                    // 下拉刷新排障用：logcat -s WatchPull 能看到每一帧的位移与顶部判定。
-                    val info = listState.layoutInfo
-                    val first = info.visibleItemsInfo.firstOrNull()
-                    android.util.Log.i(
-                        "WatchPull",
-                        "dy=$dy atTop=$isAtTop first=${first?.index}@${first?.offset} " +
-                            "vpStart=${info.viewportStartOffset} canBack=${listState.canScrollBackward} " +
-                            "pull=$pullDistance src=$source",
-                    )
-                }
                 if (dy < 0f) {
                     // 手指往上滑：顶栏收起
                     scrollAccum = if (scrollAccum < 0f) scrollAccum + dy else dy
                     if (scrollAccum <= -hideThresholdPx && !isAtTop) {
                         showTopBar = false
                     }
-                    pullDistance = 0f
-                    return Offset.Zero
-                }
-                if (dy == 0f) {
-                    return Offset.Zero
-                }
-
-                // 手指往下拉：先把顶栏呼出来
-                scrollAccum = if (scrollAccum > 0f) scrollAccum + dy else dy
-                if (scrollAccum >= showThresholdPx) {
-                    showTopBar = true
-                }
-
-                // 列表已经在最顶部，还继续往下拉 = 刷新手势。
-                //
-                // 两个坑：
-                // 1. 必须在这里把位移**消费掉**，交给 ScalingLazyColumn 它自己会吃干净，
-                //    onPostScroll 里就再也看不到这段位移；
-                // 2. 不能要求 `source == UserInput`：Compose 里拖拽上报的 source 值随版本变，
-                //    判断写死会把真人手势整条过滤掉（上一版另一个哑火原因）。
-                if (isAtTop && !pullRefreshing) {
-                    pullDistance = (pullDistance + dy).coerceAtMost(pullThresholdPx)
-                    if (pullDistance >= pullThresholdPx) {
-                        pullDistance = 0f
-                        pullRefreshing = true
-                        android.util.Log.i("WatchPull", "TRIGGER refresh at threshold")
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        currentRefresh()
+                } else if (dy > 0f) {
+                    // 手指往下拉：顶栏呼出
+                    scrollAccum = if (scrollAccum > 0f) scrollAccum + dy else dy
+                    if (scrollAccum >= showThresholdPx) {
+                        showTopBar = true
                     }
-                    return Offset(0f, dy)
                 }
                 return Offset.Zero
             }
-
-            override suspend fun onPreFling(available: Velocity): Velocity {
-                // 手势结束还没拉到阈值：清掉半截位移，避免下次轻扫就触发。
-                pullDistance = 0f
-                return Velocity.Zero
-            }
-        }
-    }
-
-    // 刷新结束后解除「正在下拉刷新」的锁。
-    LaunchedEffect(feed.loading) {
-        if (!feed.loading) {
-            pullRefreshing = false
         }
     }
 
@@ -243,7 +193,15 @@ fun HomeScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .nestedScroll(nestedScrollConnection),
+                    .nestedScroll(nestedScrollConnection)
+                    .then(
+                        rememberPullToRefreshModifier(
+                            listState = listState,
+                            isRefreshing = feed.loading,
+                            onRefresh = refresh,
+                            onProgress = { pullProgress = it },
+                        ),
+                    ),
             ) {
                 ScalingLazyColumn(
                     state = listState,
@@ -291,12 +249,15 @@ fun HomeScreen(
                     )
                 }
 
-                if (pullDistance > 0f || (feed.loading && feed.loadedOnce)) {
+                // 下拉进度 / 刷新中的圆环：跟着手势放大淡入，拉到阈值时正好最亮。
+                if (pullProgress > 0.02f || feed.loading) {
+                    val shown = if (feed.loading) 1f else pullProgress
                     CircularProgressIndicator(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .padding(top = 6.dp)
-                            .size(18.dp),
+                            .size((16 + 8 * shown).dp)
+                            .graphicsLayer { alpha = 0.25f + 0.75f * shown },
                         strokeWidth = 2.dp,
                     )
                 }
