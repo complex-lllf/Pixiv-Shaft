@@ -22,12 +22,14 @@ import kotlinx.coroutines.launch
 @Composable
 fun RelatedScreen(
     illustId: Long,
+    session: IllustListSession,
     onOpenDetail: (Illust) -> Unit,
     onBack: () -> Unit,
 ) {
     IllustPageScreen(
         routeKey = "related-$illustId",
         title = "相关作品",
+        session = session,
         onBack = onBack,
         onOpenDetail = onOpenDetail,
         loadFirst = {
@@ -41,12 +43,14 @@ fun RelatedScreen(
 @Composable
 fun SeriesScreen(
     seriesId: Long,
+    session: IllustListSession,
     onOpenDetail: (Illust) -> Unit,
     onBack: () -> Unit,
 ) {
     IllustPageScreen(
         routeKey = "series-$seriesId",
         title = "系列作品",
+        session = session,
         onBack = onBack,
         onOpenDetail = onOpenDetail,
         loadFirst = {
@@ -63,13 +67,14 @@ fun SeriesScreen(
 private fun IllustPageScreen(
     routeKey: String,
     title: String,
+    session: IllustListSession,
     onBack: () -> Unit,
     onOpenDetail: (Illust) -> Unit,
     loadFirst: suspend () -> Pair<List<Illust>, String?>,
 ) {
-    val listState = rememberScalingLazyListState()
+    val listState = rememberRestoredScroll(session.scroll)
     val scope = rememberCoroutineScope()
-    val feed = rememberFeedState()
+    val feed = session.feed
 
     val loadMore: () -> Unit = {
         if (!feed.loadingMore && feed.nextUrl != null) {
@@ -87,17 +92,19 @@ private fun IllustPageScreen(
         }
     }
 
+    // 只在第一次进来时拉首屏；返回时用会话里已有的数据，避免 reset 后位置回到顶部。
     LaunchedEffect(routeKey) {
-        feed.reset()
-        feed.loading = true
-        try {
-            val page = loadFirst()
-            feed.append(page.first, page.second)
-        } catch (t: Throwable) {
-            if (t is CancellationException) throw t
-            feed.error = "加载失败：" + (t.message ?: t.javaClass.simpleName)
+        if (feed.items.isEmpty()) {
+            feed.loading = true
+            try {
+                val page = loadFirst()
+                feed.append(page.first, page.second)
+            } catch (t: Throwable) {
+                if (t is CancellationException) throw t
+                feed.error = "加载失败：" + (t.message ?: t.javaClass.simpleName)
+            }
+            feed.loading = false
         }
-        feed.loading = false
     }
 
     PagingEffect(listState = listState, state = feed, onLoadMore = loadMore)

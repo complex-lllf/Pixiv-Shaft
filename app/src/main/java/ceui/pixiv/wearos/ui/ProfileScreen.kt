@@ -42,7 +42,7 @@ fun ProfileScreen(
     onLoggedOut: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val listState = rememberScalingLazyListState()
+    val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
     val user = SessionManager.loggedInUser
     var confirming by remember { mutableStateOf(false) }
 

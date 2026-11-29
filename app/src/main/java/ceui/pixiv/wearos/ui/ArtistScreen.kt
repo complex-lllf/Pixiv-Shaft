@@ -42,12 +42,13 @@ import kotlinx.coroutines.launch
 @Composable
 fun ArtistScreen(
     userId: Long,
+    session: IllustListSession,
     onOpenDetail: (Illust) -> Unit,
     onBack: () -> Unit,
 ) {
-    val listState = rememberScalingLazyListState()
+    val listState = rememberRestoredScroll(session.scroll)
     val scope = rememberCoroutineScope()
-    val feed = rememberFeedState()
+    val feed = session.feed
 
     var user by remember(userId) { mutableStateOf<User?>(null) }
     var followed by remember(userId) { mutableStateOf(false) }
@@ -68,17 +69,19 @@ fun ArtistScreen(
         }
     }
 
+    // 作品流只在第一次进来时拉；从详情返回时列表和滚动位置都还在，重新 reset 会把位置顶回顶部。
     LaunchedEffect(userId) {
-        feed.reset()
-        feed.loading = true
-        try {
-            val works = Client.appApi.getUserSubmitIllust(userId, "illust")
-            feed.append(works.illusts.orEmpty(), works.next_url)
-        } catch (t: Throwable) {
-            if (t is CancellationException) throw t
-            feed.error = "加载失败：" + (t.message ?: t.javaClass.simpleName)
+        if (feed.items.isEmpty()) {
+            feed.loading = true
+            try {
+                val works = Client.appApi.getUserSubmitIllust(userId, "illust")
+                feed.append(works.illusts.orEmpty(), works.next_url)
+            } catch (t: Throwable) {
+                if (t is CancellationException) throw t
+                feed.error = "加载失败：" + (t.message ?: t.javaClass.simpleName)
+            }
+            feed.loading = false
         }
-        feed.loading = false
         runCatching { Client.appApi.getUserProfile(userId) }.onSuccess { response ->
             user = response.user
             followed = response.user?.is_followed == true
