@@ -44,6 +44,31 @@ object WatchMihomo {
 
     fun configFile(context: Context): File = File(homeDir(context), "config.yaml")
 
+    /**
+     * 把随包的 geodata 复制到工作目录。
+     *
+     * <p>mihomo 启动时如果 `-d` 里没有地理库，会**联网下载**（此时还没有代理通路），
+     * 内核就一直卡在初始化、不会监听端口 —— 实测就是这样：手跑内核时日志停在
+     * `Can't find MMDB, start download`，App 里则表现为「12 秒没监听」。
+     * 所以把 geoip.metadb / geosite.dat 打进 assets，首次启动拷过去（一次，约 13MB）。
+     */
+    private fun ensureGeoData(context: Context, dir: File) {
+        listOf("geoip.metadb", "geosite.dat").forEach { name ->
+            val target = File(dir, name)
+            if (target.isFile && target.length() > 0L) {
+                return@forEach
+            }
+            runCatching {
+                context.assets.open("mihomo/" + name).use { input ->
+                    target.outputStream().use { output -> input.copyTo(output) }
+                }
+                android.util.Log.i("WatchMihomo", "geodata copied: $name " + target.length() + " bytes")
+            }.onFailure {
+                android.util.Log.w("WatchMihomo", "geodata $name missing in assets: " + it.message)
+            }
+        }
+    }
+
     fun isRunning(): Boolean = isAlive(process)
 
     /** 配置是否已导入（有 `config.yaml` 且有内容）。 */
@@ -138,24 +163,38 @@ object WatchMihomo {
                     "secret=${if (controllerSecret.isEmpty()) "none" else "set"} cfg=${config.absolutePath} " +
                     "size=${configText.length}",
             )
+            ensureGeoData(context, dir)
+            val tmpDir = File(context.cacheDir, "mihomo_tmp").apply { mkdirs() }
             val started = ProcessBuilder(
                 binary.absolutePath,
                 "-d", dir.absolutePath,
                 "-f", config.absolutePath,
             )
                 .redirectErrorStream(true)
+                .apply {
+                    // Go 运行时在 Android 上没有 /tmp；Android 也不给 App 设 HOME。
+                    environment()["HOME"] = dir.absolutePath
+                    environment()["TMPDIR"] = tmpDir.absolutePath
+                    environment()["SAFE_PATHS"] = dir.absolutePath
+                    environment()["SSL_CERT_DIR"] = "/system/etc/security/cacerts"
+                }
                 .start()
 
             // 内核会把日志打到 stdout，读掉它，避免管道写满卡死（也方便排障）。
+            val tail = java.util.ArrayDeque<String>()
             Thread {
                 var lines = 0
                 runCatching {
                     started.inputStream.bufferedReader().forEachLine { line ->
-                        // 前 80 行全记下来：内核起不来时这几行就是唯一线索
-                        // （之前只记含 error 的行，结果什么日志都看不到）。
-                        if (lines < 80) {
+                        if (lines < 200) {
                             android.util.Log.i("WatchMihomo", "core: " + line)
                             lines++
+                        }
+                        synchronized(tail) {
+                            if (tail.size >= 6) {
+                                tail.removeFirst()
+                            }
+                            tail.addLast(line)
                         }
                     }
                 }
@@ -172,9 +211,10 @@ object WatchMihomo {
                     "core did not listen on $port, exitCode=$exitCode alive=${isAlive(started)}",
                 )
                 stop()
+                val lastLines = synchronized(tail) { tail.joinToString(" | ") }
                 error(
-                    "内核没有在 " + STARTUP_TIMEOUT_MS / 1000 + "s 内监听 127.0.0.1:" + port +
-                        "（退出码 " + (exitCode?.toString() ?: "存活") + "）",
+                    "内核没起来（退出码 " + (exitCode?.toString() ?: "存活") + "，端口 " + port +
+                        "）：" + lastLines.ifEmpty { "内核没有任何输出" },
                 )
             }
             port
@@ -252,12 +292,18 @@ object WatchMihomo {
         } else {
             withController.trimEnd('\n') + "\nallow-lan: false\n"
         }
+        // 排障期强制 info：订阅里常写 log-level: silent，内核自己的报错会被整个吞掉
+        // （实测启动失败时 stdout 一个字节都没有，就是这个原因）。
         val withLog = if (Regex("(?m)^\\s*log-level\\s*:").containsMatchIn(withLan)) {
-            withLan
+            withLan.replace(Regex("(?m)^\\s*log-level\\s*:.*$"), "log-level: info")
         } else {
-            withLan.trimEnd('\n') + "\nlog-level: warning\n"
+            withLan.trimEnd('\n') + "\nlog-level: info\n"
         }
-        return withLog
+        // 只用本地 geodata（资产里随包带），并关掉自动更新：
+        // 默认行为是 -d 目录里没有 MMDB 就**联网下载**，没有代理通路时会卡在启动阶段。
+        val withGeo = withLog.trimEnd('\n') +
+            "\ngeodata-mode: true\ngeo-auto-update: false\n"
+        return withGeo
     }
 
     /**
