@@ -132,6 +132,7 @@ object WatchMihomo {
             val raw = file.readText(Charsets.UTF_8)
             val port = applyConfigText(context, raw, file.name)
             WatchPrefs.mihomoConfigSource = file.name
+            WatchDiag.log("port ready: " + port)
             port
         }
     }
@@ -176,6 +177,7 @@ object WatchMihomo {
     /** 启动内核；返回实际监听端口。 */
     suspend fun start(context: Context): Result<Int> = withContext(Dispatchers.IO) {
         runCatching {
+            WatchDiag.log("start() called, isRunning=" + isRunning())
             if (isRunning()) {
                 return@runCatching activePort
             }
@@ -224,6 +226,7 @@ object WatchMihomo {
             activePort = port
             adoptedRunning = true
 
+            WatchDiag.log("spawned pid alive=" + isAlive(started) + " port=" + port)
             if (!waitForPort(port)) {
                 val exitCode = runCatching { started.exitValue() }.getOrNull()
                 android.util.Log.e(

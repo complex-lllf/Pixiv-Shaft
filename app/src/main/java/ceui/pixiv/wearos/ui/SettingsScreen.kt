@@ -155,6 +155,7 @@ fun SettingsScreen(
                                 scope.launch {
                                     WatchMihomo.start(context)
                                         .onSuccess { port ->
+                                            ceui.pixiv.wearos.WatchDiag.log("start success port=$port")
                                             mihomoRunning = true
                                             proxyEnabled = true
                                             WatchPrefs.localProxyAddress = "127.0.0.1:$port"
@@ -162,8 +163,10 @@ fun SettingsScreen(
                                             MihomoNodes.sync(restoreSaved = true)
                                             // 图片/下载 client 是懒汉单例，必须在代理打开之后重建，
                                             // 否则图片仍然走直连（接口正常、缩略图全灰）。
+                                            ceui.pixiv.wearos.WatchDiag.log("resetting clients")
                                             ceui.lisa.activities.Shaft.resetImageClient()
                                             ceui.pixiv.api.Client.reset()
+                                            ceui.pixiv.wearos.WatchDiag.log("clients reset done")
                                             WatchToastBus.show("内核已启动：$port")
                                             ceui.lisa.utils.Common.restart()
                                         }

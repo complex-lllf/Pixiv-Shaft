@@ -27,6 +27,7 @@ object WatchLocalProxy {
         // 「Failed to connect to 127.0.0.1:7890」，界面看起来像整个 App 坏了。
         // 但**不要**把开关关掉：否则内核一起来，用户还得手动再开一次。
         val listening = isListening(parsed.first, parsed.second)
+        WatchDiag.log("proxyOrNull enabled=true addr=${parsed.first}:${parsed.second} listening=$listening")
         android.util.Log.i(
             "WatchProxy",
             "proxy check enabled=${WatchPrefs.localProxyEnabled} addr=${parsed.first}:${parsed.second} listening=$listening",
