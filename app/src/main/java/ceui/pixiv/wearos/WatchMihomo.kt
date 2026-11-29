@@ -196,14 +196,16 @@ object WatchMihomo {
             // 关键：stdout/stderr 定向到**文件**，不要用管道。
             // 启动内核后 App 会重启（代理要新进程才生效），管道读端一死，内核再打日志就是 EPIPE/SIGPIPE
             // —— Go 在往 stdout 写失败时会直接退出，表现为「内核莫名其妙没了」。
+            //
+            // 注意 `ProcessBuilder.redirectOutput/Redirect.appendTo` 是 API 26，本仓 minSdk 25 且
+            // NewApi 是 fatal，所以改用 sh 的重定向（`exec` 让 pid 直接是被执行的内核，destroy 仍有效）。
             val coreLog = File(dir, "core.log")
-            val started = ProcessBuilder(
-                binary.absolutePath,
-                "-d", dir.absolutePath,
-                "-f", config.absolutePath,
-            )
-                .redirectErrorStream(true)
-                .redirectOutput(ProcessBuilder.Redirect.appendTo(coreLog))
+            runCatching { coreLog.writeText("") }
+            val cmd = "exec " + shellQuote(binary.absolutePath) +
+                " -d " + shellQuote(dir.absolutePath) +
+                " -f " + shellQuote(config.absolutePath) +
+                " >> " + shellQuote(coreLog.absolutePath) + " 2>&1"
+            val started = ProcessBuilder("/system/bin/sh", "-c", cmd)
                 .apply {
                     // Go 运行时在 Android 上没有 /tmp；Android 也不给 App 设 HOME。
                     environment()["HOME"] = dir.absolutePath
@@ -309,6 +311,10 @@ object WatchMihomo {
             .toList()
     }
 
+
+
+    /** 单引号包裹，供 `sh -c` 使用（路径里不会有单引号，兜底替换一下）。 */
+    private fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
 
     /** 取内核日志文件最后几行（用于启动失败的 toast）。 */
     private fun tailCoreLog(file: File, lines: Int): String = runCatching {
