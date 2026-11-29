@@ -219,6 +219,11 @@ object MihomoNodes {
         if (ok) {
             selectedProxy = node
             WatchPrefs.mihomoSelectedNode = node
+            // 切换节点后旧的 HTTP/2 隧道还挂在原来那条出站线路上，必须清掉连接池，
+            // 否则「切了节点但流量还走旧节点」。
+            WatchLocalProxy.invalidateCache()
+            runCatching { ceui.lisa.activities.Shaft.evictImageConnections() }
+            runCatching { ceui.pixiv.api.Client.evictConnections() }
         }
         ok
     }

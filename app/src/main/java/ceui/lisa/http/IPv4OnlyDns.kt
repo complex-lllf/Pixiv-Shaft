@@ -41,5 +41,11 @@ internal fun keepIpv4IfPossible(hostname: String, resolved: List<InetAddress>): 
 object IPv4OnlyDns : Dns {
 
     override fun lookup(hostname: String): List<InetAddress> =
-        keepIpv4IfPossible(hostname, Dns.SYSTEM.lookup(hostname))
+        if (ceui.pixiv.wearos.WatchLocalProxy.isActive()) {
+            // 走本地代理时由 mihomo 解析域名（本地 DNS 可能被污染/拿不到 A 记录），
+            // 这里必须原样交给系统 DNS，不要再做 IPv4 过滤。
+            Dns.SYSTEM.lookup(hostname)
+        } else {
+            keepIpv4IfPossible(hostname, Dns.SYSTEM.lookup(hostname))
+        }
 }
