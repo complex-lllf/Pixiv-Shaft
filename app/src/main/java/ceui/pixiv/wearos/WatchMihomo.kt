@@ -60,17 +60,62 @@ object WatchMihomo {
             val raw = context.contentResolver.openInputStream(uri)?.use { input ->
                 input.readBytes().toString(Charsets.UTF_8)
             } ?: error("无法读取所选文件")
-            if (raw.isBlank()) {
-                error("文件是空的")
-            }
-            val port = detectPort(raw)
-            val patched = injectPort(raw, port)
-            configFile(context).writeText(patched, Charsets.UTF_8)
-            activePort = port
-            readControllerConfig(patched)
+            applyConfigText(context, raw, "所选文件")
+        }
+    }
+
+    /**
+     * 从**手表本地文件**导入（见 [ceui.pixiv.wearos.ui.FilePickerScreen]）。
+     *
+     * <p>Wear OS 上没有 DocumentsUI（`ACTION_OPEN_DOCUMENT` 只落到
+     * `com.google.android.wearable.frameworkpackagestubs` 的空壳，选不了任何文件），
+     * 所以必须自己扫目录 + 读路径；读 `/sdcard` 需要「所有文件访问」权限。
+     */
+    suspend fun importFromFile(context: Context, file: File): Result<Int> = withContext(Dispatchers.IO) {
+        runCatching {
+            require(file.isFile) { "文件不存在：" + file.name }
+            val raw = file.readText(Charsets.UTF_8)
+            val port = applyConfigText(context, raw, file.name)
+            WatchPrefs.mihomoConfigSource = file.name
             port
         }
     }
+
+    /**
+     * 解析 + 补全 + 落盘，返回内核实际使用的 HTTP 端口。
+     */
+    private fun applyConfigText(context: Context, raw: String, label: String): Int {
+        if (raw.isBlank()) {
+            error(label + " 是空的")
+        }
+        val port = detectPort(raw)
+        val patched = injectPort(raw, port)
+        configFile(context).writeText(patched, Charsets.UTF_8)
+        activePort = port
+        readControllerConfig(patched)
+        return port
+    }
+
+    /** 是否已经拿到「所有文件访问」权限（API 30 以下默认可以直读 `/sdcard`）。 */
+    fun hasAllFilesAccess(): Boolean =
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            android.os.Environment.isExternalStorageManager()
+        } else {
+            true
+        }
+
+    /** 打开系统里的「所有文件访问」授权页；拿不到就返回 null（用 adb 兜底授权）。 */
+    fun allFilesAccessIntent(context: Context): android.content.Intent? =
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            runCatching {
+                android.content.Intent(
+                    android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    android.net.Uri.parse("package:" + context.packageName),
+                )
+            }.getOrNull()
+        } else {
+            null
+        }
 
     /** 启动内核；返回实际监听端口。 */
     suspend fun start(context: Context): Result<Int> = withContext(Dispatchers.IO) {
@@ -131,13 +176,18 @@ object WatchMihomo {
 
     // ── 内部 ────────────────────────────────────────────────────────────
 
-    private fun detectPort(yaml: String): Int =
-        Regex("(?m)^\\s*mixed-port\\s*:\\s*(\\d+)")
-            .find(yaml)
-            ?.groupValues
-            ?.getOrNull(1)
-            ?.toIntOrNull()
-            ?: DEFAULT_PORT
+    /**
+     * 内核真正对外提供 HTTP 代理的端口。
+     *
+     * <p>订阅 YAML 有两种写法：新一点的是 `mixed-port`，老机场常用 `port`（+ `socks-port`）。
+     * 只认 `mixed-port` 的话，遇到 `port: 7890` 的配置会**再补一条 `mixed-port: 7890`**，
+     * 两条绑同一个端口，内核直接报 address already in use 起不来。
+     */
+    private fun detectPort(yaml: String): Int {
+        val mixed = Regex("(?m)^\\s*mixed-port\\s*:\\s*(\\d+)").find(yaml)?.groupValues?.getOrNull(1)
+        val plain = Regex("(?m)^\\s*port\\s*:\\s*(\\d+)").find(yaml)?.groupValues?.getOrNull(1)
+        return mixed?.toIntOrNull() ?: plain?.toIntOrNull() ?: DEFAULT_PORT
+    }
 
     /**
      * 读取内核控制口配置。
@@ -163,7 +213,10 @@ object WatchMihomo {
     }
 
     private fun injectPort(yaml: String, port: Int): String {
-        val body = if (Regex("(?m)^\\s*mixed-port\\s*:").containsMatchIn(yaml)) {
+        // 已经有 mixed-port 或老写法 port 就不要再加，否则两条绑同一个端口，内核起不来。
+        val hasHttpPort = Regex("(?m)^\\s*mixed-port\\s*:").containsMatchIn(yaml) ||
+            Regex("(?m)^\\s*port\\s*:").containsMatchIn(yaml)
+        val body = if (hasHttpPort) {
             yaml
         } else {
             yaml.trimEnd('\n') + "\nmixed-port: " + port + "\n"

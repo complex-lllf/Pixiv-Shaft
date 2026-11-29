@@ -19,6 +19,9 @@
          随之下面的 NovelTtsService 与全部桌面小组件 receiver 一并删除（见文件末尾注释）。 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <!-- Wear OS 上没有 DocumentsUI（OPEN_DOCUMENT 落到 frameworkpackagestubs 的空壳），
+         导入 mihomo 的 YAML 只能靠 App 自带的文件浏览器，因此需要「所有文件访问」权限。 -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
     <!-- 收到 DM 消息时短震一下(ChatHapticBridge)。无 runtime grant 要求。 -->
     <uses-permission android:name="android.permission.VIBRATE"/>
     <!-- 「设为壁纸」在系统没有裁剪器时退回 WallpaperManager.setStream(WallpaperSetter)。normal 级,无 runtime grant。 -->

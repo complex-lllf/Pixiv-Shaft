@@ -20,6 +20,7 @@ import ceui.pixiv.session.SessionManager
 import ceui.pixiv.wearos.ui.ArtistScreen
 import ceui.pixiv.wearos.ui.DetailScreen
 import ceui.pixiv.wearos.ui.FeedSource
+import ceui.pixiv.wearos.ui.FilePickerScreen
 import ceui.pixiv.wearos.ui.FollowingUsersScreen
 import ceui.pixiv.wearos.ui.HomeScreen
 import ceui.pixiv.wearos.ui.HomeState
@@ -62,6 +63,7 @@ sealed interface WatchRoute {
     data object Profile : WatchRoute
     data object Settings : WatchRoute
     data object MihomoNodes : WatchRoute
+    data object FilePicker : WatchRoute
     data object FollowingUsers : WatchRoute
     data class Artist(val userId: Long) : WatchRoute
     data class Related(val illustId: Long) : WatchRoute
@@ -152,10 +154,16 @@ private fun WatchApp() {
                             loggedIn = false
                         },
                         onOpenNodes = { push(WatchRoute.MihomoNodes) },
+                        onOpenFilePicker = { push(WatchRoute.FilePicker) },
                         onBack = pop,
                     )
 
                     WatchRoute.MihomoNodes -> MihomoNodesScreen(onBack = pop)
+
+                    WatchRoute.FilePicker -> FilePickerScreen(
+                        onPicked = { pop() },
+                        onBack = pop,
+                    )
 
                     WatchRoute.FollowingUsers -> FollowingUsersScreen(
                         onOpenArtist = { userId -> push(WatchRoute.Artist(userId)) },
