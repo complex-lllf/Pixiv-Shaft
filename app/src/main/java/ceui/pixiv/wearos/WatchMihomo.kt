@@ -19,6 +19,7 @@ import kotlinx.coroutines.withContext
 object WatchMihomo {
 
     const val DEFAULT_PORT = 7890
+    const val DEFAULT_CONTROLLER_PORT = 9090
     private const val BINARY_NAME = "libmihomo.so"
     private const val STARTUP_TIMEOUT_MS = 12_000L
 
@@ -27,6 +28,16 @@ object WatchMihomo {
 
     @Volatile
     var activePort: Int = DEFAULT_PORT
+        private set
+
+    /** 内核 RESTful 控制口（`external-controller`），节点列表/切换/测速都打这里。 */
+    @Volatile
+    var controllerPort: Int = DEFAULT_CONTROLLER_PORT
+        private set
+
+    /** 用户 YAML 里如果写了 `secret`，请求控制口要带 Bearer。 */
+    @Volatile
+    var controllerSecret: String = ""
         private set
 
     fun homeDir(context: Context): File = File(context.filesDir, "mihomo").apply { mkdirs() }
@@ -56,6 +67,7 @@ object WatchMihomo {
             val patched = injectPort(raw, port)
             configFile(context).writeText(patched, Charsets.UTF_8)
             activePort = port
+            readControllerConfig(patched)
             port
         }
     }
@@ -72,6 +84,7 @@ object WatchMihomo {
             binary.setExecutable(true, false)
 
             val port = detectPort(config.readText(Charsets.UTF_8))
+            readControllerConfig(config.readText(Charsets.UTF_8))
             val dir = homeDir(context)
             val started = ProcessBuilder(
                 binary.absolutePath,
@@ -126,20 +139,52 @@ object WatchMihomo {
             ?.toIntOrNull()
             ?: DEFAULT_PORT
 
+    /**
+     * 读取内核控制口配置。
+     *
+     * <p>`external-controller` 支持 `127.0.0.1:9090` / `:9090` 两种写法；没写就用默认 9090
+     * （[injectPort] 会补上）。
+     */
+    private fun readControllerConfig(yaml: String) {
+        val port = Regex("(?m)^\\s*external-controller\\s*:\\s*[\"']?[^\\s\"':]*:(\\d+)")
+            .find(yaml)
+            ?.groupValues
+            ?.getOrNull(1)
+            ?.toIntOrNull()
+            ?.takeIf { it in 1..65535 }
+            ?: DEFAULT_CONTROLLER_PORT
+        val secret = Regex("(?m)^\\s*secret\\s*:\\s*[\"']?([^\\s\"']+)")
+            .find(yaml)
+            ?.groupValues
+            ?.getOrNull(1)
+            .orEmpty()
+        controllerPort = port
+        controllerSecret = secret
+    }
+
     private fun injectPort(yaml: String, port: Int): String {
-        if (Regex("(?m)^\\s*mixed-port\\s*:").containsMatchIn(yaml)) {
-            return yaml
+        val body = if (Regex("(?m)^\\s*mixed-port\\s*:").containsMatchIn(yaml)) {
+            yaml
+        } else {
+            yaml.trimEnd('\n') + "\nmixed-port: " + port + "\n"
         }
-        val suffix = buildString {
-            if (!yaml.endsWith("\n")) {
-                append('\n')
-            }
-            append("mixed-port: ").append(port).append('\n')
-            append("allow-lan: false\n")
-            append("external-controller: 127.0.0.1:9090\n")
-            append("log-level: warning\n")
+        // 节点列表/切换/测速全靠控制口，用户 YAML 里没有就补一段（手机端 Clash 配置通常有）。
+        val withController = if (Regex("(?m)^\\s*external-controller\\s*:").containsMatchIn(body)) {
+            body
+        } else {
+            body.trimEnd('\n') + "\nexternal-controller: 127.0.0.1:" + DEFAULT_CONTROLLER_PORT + "\n"
         }
-        return yaml + suffix
+        val withLan = if (Regex("(?m)^\\s*allow-lan\\s*:").containsMatchIn(withController)) {
+            withController
+        } else {
+            withController.trimEnd('\n') + "\nallow-lan: false\n"
+        }
+        val withLog = if (Regex("(?m)^\\s*log-level\\s*:").containsMatchIn(withLan)) {
+            withLan
+        } else {
+            withLan.trimEnd('\n') + "\nlog-level: warning\n"
+        }
+        return withLog
     }
 
     /**
