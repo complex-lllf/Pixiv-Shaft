@@ -970,6 +970,23 @@ public class Shaft extends Application implements ServicesProvider {
         mOkHttpClient = null;
     }
 
+    /**
+     * 清掉图片/下载 client 的连接池（切代理节点后要立刻生效，不能复用旧节点的长连接）。
+     * 注意只 evict，不重建 client，也不主动构造 client（没建过就不用清）。
+     */
+    public static void evictImageConnections() {
+        android.content.Context ctx = getContext();
+        if (ctx instanceof Shaft) {
+            OkHttpClient existing = ((Shaft) ctx).mOkHttpClient;
+            if (existing != null) {
+                try {
+                    existing.connectionPool().evictAll();
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+    }
+
     /** 给手表端 Kotlin 用的静态入口。 */
     public static void resetImageClient() {
         android.content.Context ctx = getContext();
@@ -1007,6 +1024,7 @@ public class Shaft extends Application implements ServicesProvider {
         // 下载(Manager)、ugoira 早已各自退回 H1.1，这里统一在源头兜住，非直连模式同样生效。
         glideBuilder.protocols(java.util.Collections.singletonList(okhttp3.Protocol.HTTP_1_1));
         // 手表端「本地代理」：图片也走同一个代理，否则接口能通、图还是 403/超时。
+        // 图片/下载 client 也挂**动态** ProxySelector（不是写死 proxy），才能在内核启停后按请求切换。
         ceui.pixiv.wearos.WatchLocalProxy.applyTo(glideBuilder);
         // 图片加载(Glide) + 下载(Manager 经 newBuilder() 派生)共用的读超时(秒)。分直连 / 非直连两种
         // 模式，各自默认 = 该模式上界(非直连 10s / 直连 30s)，可在「网络设置 → 图片读超时」里调小，

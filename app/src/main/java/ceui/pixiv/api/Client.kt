@@ -40,6 +40,11 @@ object Client {
 
     private val clientManager = ClientManager()
 
+    /** 切代理节点后清连接池：否则旧节点的 HTTP/2 长连接还在复用，切了等于没切。 */
+    fun evictConnections() {
+        clientManager.evictConnections()
+    }
+
     @Volatile private var _appApi: API? = null
 
     val appApi: API
@@ -194,6 +199,23 @@ class ClientManager {
         }
     }
 
+    /** 建过的 OkHttpClient（只用于「清连接池」，不持有业务语义）。 */
+    private val builtClients = java.util.Collections.synchronizedList(mutableListOf<okhttp3.OkHttpClient>())
+
+    private fun remember(client: okhttp3.OkHttpClient) {
+        runCatching {
+            builtClients.add(client)
+            if (builtClients.size > 8) {
+                builtClients.removeAt(0)
+            }
+        }
+    }
+
+    @Synchronized
+    fun evictConnections() {
+        builtClients.forEach { client -> runCatching { client.connectionPool.evictAll() } }
+    }
+
     private fun applyDirectConnect(builder: OkHttpClient.Builder) {
         // 本地代理**开关**打开时不装 Cronet：Cronet 自己建连会绕过代理。
         // 注意判断开关而不是端口探活 —— 探活会抖动，抖一次就把「直连」烧进 OkHttp 单例，
@@ -237,10 +259,12 @@ class ClientManager {
         WatchLocalProxy.applyTo(okhttpClientBuilder)
         applyDirectConnect(okhttpClientBuilder)
 
+        val builtClient = okhttpClientBuilder.build()
+        remember(builtClient)
         return Retrofit.Builder()
             .baseUrl(APP_API_HOST)
             .addConverterFactory(GsonConverterFactory.create())
-            .client(okhttpClientBuilder.build())
+            .client(builtClient)
             .build()
             .create(service)
     }

@@ -37,6 +37,11 @@ public class AppApiProxyInterceptor implements Interceptor {
     @Override
     public Response intercept(Chain chain) throws IOException {
         final Request request = chain.request();
+        // 应用内本地代理（mihomo）生效时，必须把**原始域名**透传给它：
+        // 一是让它按 rules 正确分流，二是 PxveAPI 那种改写后的域名它不认识。
+        if (ceui.pixiv.wearos.WatchLocalProxy.isActive()) {
+            return chain.proceed(request);
+        }
         final HttpUrl url = request.url();
 
         final boolean enabled = Shaft.sSettings != null && Shaft.sSettings.isUseAppApiProxy();
