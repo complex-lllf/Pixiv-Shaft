@@ -7,7 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.wear.compose.foundation.lazy.ScalingLazyListState
-import ceui.pixiv.api.model.User
+import ceui.loxia.User
 
 /**
  * 列表滚动位置记忆。
