@@ -17,6 +17,7 @@ object WatchPrefs {
     private const val KEY_SEARCH_HISTORY = "watch_search_history"
     private const val KEY_PROXY_ENABLED = "watch_local_proxy_enabled"
     private const val KEY_PROXY_ADDRESS = "watch_local_proxy_address"
+    private const val KEY_MIHOMO_SELECTED_NODE = "watch_mihomo_selected_node"
     private const val MAX_HISTORY = 8
 
     private val store: MMKV get() = MMKV.defaultMMKV()
@@ -47,6 +48,13 @@ object WatchPrefs {
         get() = runCatching { store.decodeString(KEY_PROXY_ADDRESS, "") }.getOrNull().orEmpty()
         set(value) {
             runCatching { store.encode(KEY_PROXY_ADDRESS, value.trim()) }
+        }
+
+    /** 上次手动选中的代理节点名（重启内核后据此恢复，见 [MihomoNodes]）。 */
+    var mihomoSelectedNode: String
+        get() = runCatching { store.decodeString(KEY_MIHOMO_SELECTED_NODE, "") }.getOrNull().orEmpty()
+        set(value) {
+            runCatching { store.encode(KEY_MIHOMO_SELECTED_NODE, value.trim()) }
         }
 
     fun searchHistory(): List<String> =

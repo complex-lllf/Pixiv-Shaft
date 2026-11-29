@@ -3,8 +3,12 @@ package ceui.pixiv.wearos.ui
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -12,19 +16,24 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
+import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.CompactButton
 import androidx.wear.compose.material3.EdgeButton
+import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import ceui.pixiv.session.SessionManager
+import ceui.pixiv.wearos.MihomoNodes
 import ceui.pixiv.wearos.WatchMihomo
 import ceui.pixiv.wearos.WatchPrefs
 import com.bumptech.glide.Glide
@@ -53,6 +62,14 @@ fun SettingsScreen(
     var proxyEnabled by remember { mutableStateOf(WatchPrefs.localProxyEnabled) }
     var mihomoRunning by remember { mutableStateOf(WatchMihomo.isRunning()) }
     var hasConfig by remember { mutableStateOf(WatchMihomo.hasConfig(context)) }
+    var showNodes by remember { mutableStateOf(false) }
+
+    // 内核在跑就把节点列表拉一次（并恢复上次手动选的节点）。
+    LaunchedEffect(mihomoRunning) {
+        if (mihomoRunning) {
+            MihomoNodes.sync(restoreSaved = true)
+        }
+    }
 
     // 只走系统文件选择器，不给粘贴框：手表上贴一大段 YAML 不现实。
     val yamlPicker = rememberLauncherForActivityResult(
@@ -63,6 +80,8 @@ fun SettingsScreen(
                 WatchMihomo.importConfig(context, uri)
                     .onSuccess { port ->
                         hasConfig = true
+                        MihomoNodes.reset()
+                        showNodes = false
                         WatchToastBus.show("YAML 已导入，端口 $port")
                     }
                     .onFailure { error ->
@@ -131,6 +150,8 @@ fun SettingsScreen(
                         onClick = {
                             if (mihomoRunning) {
                                 WatchMihomo.stop()
+                                MihomoNodes.reset()
+                                showNodes = false
                                 mihomoRunning = false
                                 proxyEnabled = false
                                 WatchPrefs.localProxyEnabled = false
@@ -143,6 +164,7 @@ fun SettingsScreen(
                                             proxyEnabled = true
                                             WatchPrefs.localProxyAddress = "127.0.0.1:$port"
                                             WatchPrefs.localProxyEnabled = true
+                                            MihomoNodes.sync(restoreSaved = true)
                                             WatchToastBus.show("内核已启动：$port，重启中…")
                                             ceui.lisa.utils.Common.restart()
                                         }
@@ -170,6 +192,77 @@ fun SettingsScreen(
                             )
                         },
                     )
+                }
+                if (mihomoRunning) {
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            CompactButton(
+                                onClick = {
+                                    showNodes = !showNodes
+                                    if (showNodes && MihomoNodes.availableNodes.isEmpty()) {
+                                        scope.launch { MihomoNodes.sync(restoreSaved = true) }
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                                colors = selectedButtonColors(showNodes),
+                                label = {
+                                    Text(
+                                        text = "节点：" + MihomoNodes.selectedProxy.ifEmpty { "选择" },
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                },
+                            )
+                            if (showNodes) {
+                                CompactButton(
+                                    onClick = { scope.launch { MihomoNodes.testAllDelays() } },
+                                    icon = { Icon(Icons.Filled.Speed, contentDescription = null) },
+                                    label = { Text(if (MihomoNodes.testingDelays) "测速中" else "测速") },
+                                )
+                            }
+                        }
+                    }
+                    if (showNodes) {
+                        items(MihomoNodes.availableNodes, key = { it }) { node ->
+                            val isSelected = node == MihomoNodes.selectedProxy
+                            val delayMs = MihomoNodes.nodeDelays[node]
+                            CompactButton(
+                                onClick = {
+                                    scope.launch {
+                                        val ok = MihomoNodes.select(node)
+                                        WatchToastBus.show(if (ok) "已切至 " + node else "切换失败")
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = selectedButtonColors(isSelected),
+                                label = {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = node,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.fillMaxWidth(0.72f),
+                                        )
+                                        if (delayMs != null) {
+                                            Text(
+                                                text = if (delayMs > 0) "${delayMs}ms" else "超时",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                    }
                 }
                 item {
                     CompactButton(
