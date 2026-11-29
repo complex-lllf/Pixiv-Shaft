@@ -128,7 +128,7 @@ fun SettingsScreen(
                         text = "版本 " + appVersionLabel(context),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 24.dp, top = 8.dp),
+                        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp),
                     )
                 }
                 item {
