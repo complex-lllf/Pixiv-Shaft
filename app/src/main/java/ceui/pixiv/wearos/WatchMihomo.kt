@@ -53,7 +53,7 @@ object WatchMihomo {
      * 所以把 geoip.metadb / geosite.dat 打进 assets，首次启动拷过去（一次，约 13MB）。
      */
     private fun ensureGeoData(context: Context, dir: File) {
-        listOf("geoip.metadb", "geosite.dat").forEach { name ->
+        listOf("Country.mmdb", "geosite.dat").forEach { name ->
             val target = File(dir, name)
             if (target.isFile && target.length() > 0L) {
                 return@forEach
@@ -301,8 +301,9 @@ object WatchMihomo {
         }
         // 只用本地 geodata（资产里随包带），并关掉自动更新：
         // 默认行为是 -d 目录里没有 MMDB 就**联网下载**，没有代理通路时会卡在启动阶段。
-        val withGeo = withLog.trimEnd('\n') +
-            "\ngeodata-mode: true\ngeo-auto-update: false\n"
+        // 注意别开 geodata-mode：那会去找 16MB 的 GeoIP.dat，而默认 MMDB 模式只要
+        // Country.mmdb + geosite.dat 就能让 GEOIP,CN 规则正常工作（实测这样能起来）。
+        val withGeo = withLog.trimEnd('\n') + "\ngeo-auto-update: false\n"
         return withGeo
     }
 
