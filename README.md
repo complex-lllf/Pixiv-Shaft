@@ -3,94 +3,121 @@
 
 # Pixiv-Shaft · Wear OS
 
-为三星 Galaxy Watch 4–7 深度适配的轻量化 [Pixiv-Shaft](https://github.com/CeuiLiSA/Pixiv-Shaft) 客户端（基于 `classic` 分支重构）。
+为三星 Galaxy Watch 4–7 深度适配的 [Pixiv-Shaft](https://github.com/CeuiLiSA/Pixiv-Shaft) 客户端 —— 界面**全部**用
+Jetpack Compose for Wear OS（Material 3）重写（基于上游 `classic` 分支 4.9.11）。
 
 </div>
 
 ---
 
-## 核心改动
+## 两个分支
 
-针对 1.4 英寸圆形表盘与 32 位手表硬件做了以下重构：
-
-| 维度 | 原版（手机端） | Wear OS 版（本分支） |
+| 分支 | 内容 | Release 体积 |
 | :--- | :--- | :--- |
-| **屏幕适配** | 矩形布局，装在手表上四角会被圆弧裁切 | **全屏纯黑铺满**，取消生硬的矩形黑边内缩 |
-| **操作导航** | 底部 5 标签栏 + 侧滑抽屉 | **沿表盘内弧贴边排布的圆形按钮**（顶弧 3 颗 / 底弧 4 颗），不遮挡中央画面 |
-| **登录方式** | 网页 OAuth（手表端极易卡在人机验证） | **支持直接粘贴 Refresh Token 一键登录**（保留原版 OAuth 作为备选） |
-| **功能体量** | 包含小说、漫画、特辑、FANBOX、端侧 AI 超分/补帧 | **仅保留核心插画浏览与以图搜图**，其余重型模块与权重彻底剥离 |
-| **安装包体积** | ~70 MB | **约 18 MB**（Release 包，含双架构支持） |
-| **CPU 架构** | 仅 64 位（`arm64-v8a`） | **原生支持 32 位 `armeabi-v7a`** + `arm64-v8a`（适配 Galaxy Watch 4–7） |
+| **`wearos-mod`** | 纯客户端。接口/图片走直连（SNI 直连 + OkHttp），不内置任何代理。 | **~19.5 MB** |
+| **`wearos-mod-mihomo`** | 在上面基础上**内置 mihomo（Clash Meta）内核**，提供应用内代理 + 节点选择，并随包带地理库。 | **~66 MB** |
 
-> **完整保留**：以图搜图、Refresh Token 登录、插画推荐、排行榜、搜索、红心收藏、关注画师，以及原生网络直连（SNI 绕过 / OkHttp 拦截器）。
+两者共用同一套 UI 与业务代码，签名证书相同，可以互相覆盖安装（登录态保留）。
 
----
+## 界面（100% Compose + Material 3）
+
+- **主界面**：`ScalingLazyColumn`（`autoCentering = null`）弧形缩放列表 + 官方 `ScrollIndicator`；
+  双行常驻顶栏（搜索/我的 + 推荐/排行/关注/收藏），随滚动收起、往回拉 14dp 立刻呼出
+- **下拉刷新**：到顶下拉 44dp 触发，**置顶 40dp 圆底转圈**跟随手势放大淡入 + 短震动
+- **返回保持位置**：从详情/看图页返回，列表停在原来那张卡片（`HomeState` + 路由级会话持有滚动状态），
+  只有切来源 / 切榜单周期 / 提交新搜索词才回到顶部
+- **详情页**：M3 分层卡片流（预览大图 / 收藏·关注·保存 / 标题与画师 / 标签 / 相关·系列入口）
+- **看图页**：`HorizontalPager` + 双指缩放（1–4x）、双击 1x/2.2x、单击隐藏 chrome
+- **搜索页**：关键词 + 范围（标签/精确/标题）+ 排序，本地搜索历史；提交后自动收起输入法
+- **设置页**：列表画质 / 隐藏 R-18 / 图片缓存 / Refresh Token / 重新登录；mihomo 分支额外有
+  配置文件、内核启停、节点选择
+
+## 使用内置代理（仅 `wearos-mod-mihomo`）
+
+1. 准备一份 Clash / mihomo 订阅 YAML，推到手表：
+
+   ```bash
+   adb push 你的配置.yaml /sdcard/Download/
+   ```
+
+2. 手表 **设置 → 浏览文件选择 YAML**（Wear OS 没有 DocumentsUI，`ACTION_OPEN_DOCUMENT` 只会落到空壳，
+   所以 App 内置了文件浏览器）。首次使用需要「所有文件访问」权限，可用 ADB 直接授权：
+
+   ```bash
+   adb shell appops set ceui.pixiv.pshaft MANAGE_EXTERNAL_STORAGE allow
+   ```
+
+3. **设置 → 内置代理** 点一下启动内核。App 会自动重启一次，之后所有请求（接口 + 图片 + 登录）都走
+   `127.0.0.1:7890`。
+
+4. **设置 → 代理节点**：顶部胶囊切换策略组（订阅里的 `Proxy` / `Auto` / `GLOBAL`），点节点即切换，
+   「测速」显示每个节点的延迟（ms），选择会记住；切节点后会清空连接池，立即生效。
+
+实现要点（踩过的坑都在这）：
+
+- 代理挂在**动态 `ProxySelector`** 上，而不是 `OkHttpClient.Builder().proxy(...)` —— client 是懒加载单例，
+  写死会把「直连」冻结进单例（内核在跑但 `/connections` 恒为 0 的根因）
+- `CronetInterceptor` 按请求判断：本地代理激活时 `chain.proceed()` 让位，否则才会走 Cronet
+- 走代理时跳过本地 IPv4 过滤与 PxveAPI 域名改写，域名原样透传给 mihomo 按 rules 分流
+- 内核 `stdout` 重定向到 `files/mihomo/core.log`（用管道的话 App 重启时的 EPIPE 会把内核带走）
+- 随包带 `Country.mmdb` + `geosite.dat`，避免内核启动时联网下载地理库而卡死
 
 ## 下载与安装
 
-1. 前往仓库的 **Actions** 页面，点开最新一条绿色构建记录，在底部 **Artifacts** 中下载 `Pixiv-Shaft-WearOS-release` 并解压。
-2. 打开手表 **设置 → 开发者选项 → 无线调试**，通过 ADB 侧载安装：
+1. 到 [Releases](https://github.com/complex-lllf/Pixiv-Shaft/releases) 下载最新 APK；
+   或在 **Actions** 页打开最新绿色构建，下载 `Pixiv-Shaft-WearOS-release` 产物。
+2. 打开手表 **设置 → 开发者选项 → 无线调试**，然后：
 
-```Bash
-adb connect <手表IP>:<端口>
-adb install -r Pixiv-Shaft-WearOS-release.apk
+   ```bash
+   adb connect <手表IP>:<端口>
+   adb install -r Pixiv-Shaft-WearOS-release.apk
+   ```
+
+包名隔离：Release 为 `ceui.pixiv.pshaft`，Debug 为 `ceui.pixiv.cshaft`，可共存。
+
+**平滑覆盖升级**：所有构建使用同一把固定签名证书，后续更新直接 `adb install -r` 覆盖，登录态与缓存保留。
+
 ```
-包名隔离：Release 版包名为 ceui.pixiv.pshaft，Debug 版为 ceui.pixiv.cshaft，两者可共存。
-
-平滑覆盖升级：本分支所有构建均使用同一把固定签名证书（wearos_fixed.jks），后续更新直接执行 adb install -r 覆盖即可，登录态与本地缓存均会保留。构建日志中的证书指纹如下（若遇指纹变更则需先卸载旧版）：
-
-Plaintext
 CN=WearOS, OU=Mod, O=WearOS, L=Local, ST=Local, C=CN
 SHA-256: e5b3550505843afe400b5352bda7b5c6d200278d418734c0e5909ce87a91add6
-免敲字快捷登录技巧
-在登录页选择 Token 登录 时，无需在手表小键盘上逐字输入：
-
-手机同步粘贴：在手机端复制 Refresh Token 后，直接长按手表输入框粘贴（依赖三星 Wearable 跨设备剪贴板同步）。
-
-ADB 直接推送：连上 ADB 后执行一行命令即可将 Token 写入手表剪贴板：
-
-```Bash
-adb shell cmd clipboard set text "你的_Refresh_Token"
 ```
-圆屏交互与省电优化
-1. 沿表盘弧线排布的交互按钮
-通过极坐标动态计算按钮轨道（orbit = R - 按钮半径 - 6dp），将操作键贴合表盘内圆弧排列，把中央视野完全留给插画，同时避开圆屏四角触摸盲区：
 
-顶弧操作区：235° 搜索 · 270° 以图搜图 · 305° 菜单与设置
+## 登录
 
-底弧导航区：126° 推荐 · 102° 排行榜 · 78° 搜索 · 54° 我的
+手表上敲 Refresh Token 太痛苦，两种省事办法：
 
-防误触热区：按钮视觉直径 38dp（半透明磨砂底 + 微亮描边），实际点击热区扩展至 46dp × 46dp，符合 Wear OS 触控规范。
+- 手机端复制 Token，长按手表输入框粘贴（依赖三星跨设备剪贴板同步）
+- ADB 直接写入手表剪贴板：
 
-2. 表冠滚动与视觉舒适度
-全局注入温和的 DPI 缩放（0.72x）与字号缩放（0.85x），兼顾小屏信息密度与手指点按准确率。
+  ```bash
+  adb shell cmd clipboard set text "你的_Refresh_Token"
+  ```
 
-列表首尾自动留出 52dp 圆弧缓冲边距，支持旋转表圈 / 表冠直接驱动上下滚动。
+## 省电与轻量
 
-3. 轻量化裁剪与续航控制
-彻底瘦身：移除 ncnn、onnxruntime 及约 5.9 MB 本地模型权重；将 MMKV 回退至 1.3.9 版本以完整支持 32 位 armeabi-v7a 动态库；小说、漫画、评论区、动图合成及下载器均改为轻量级空占位（Stub），既防止报错又方便日后合并上游更新。
+- 全局纯黑（AMOLED 像素不发光）+ 仅深色主题
+- 列表缩略图默认 medium，Glide 强制 `RGB_565`，内存缓存封顶 16 MB
+- 移除所有桌面小组件、后台前台服务与启动期遥测；内核只在用户手动开启时运行
 
-极致省电：全局锁定纯黑深色模式（AMOLED 像素不发光）；列表与预览强制加载 medium 中等画质以降低 Wi-Fi 吞吐功耗；Glide 启用 RGB_565 解码并将内存缓存严格限制在 16 MB 以内；移除所有桌面小组件、后台前台服务与启动期遥测上报。
+## 自行编译
 
-自行编译
-云端构建（GitHub Actions）
-推送代码至 wearos-mod 分支时自动编译 Release 包（约 13 分钟）。
-
-在 Actions 页面手动点击 Run workflow 时，可自由选择构建 release、debug 或 both。
-
-本地构建
-```Bash
-./gradlew assembleGithubRelease   # 输出路径: app/build/outputs/apk/github/release/app-github-release.apk
+```bash
+./gradlew assembleGithubRelease   # 输出 app/build/outputs/apk/github/release/
 ```
-(本地未配置证书时将自动使用 Android 默认调试签名；若需与云端保持一致的覆盖安装签名，将密钥放入 app/wearos_fixed.jks 并配置 KEY_STORE_PASSWORD、KEY_ALIAS、KEY_PASSWORD 环境变量即可。)
 
-已知限制
-详情页以图搜图：受限于本地缓存图片路径获取，详情页底部圆弧按钮暂提供「收藏 / 更多 / 返回」，以图搜图入口统一收拢在主界面顶弧正中（270°）与侧边抽屉中。
+云端：推送到 `wearos-mod` / `wearos-mod-mihomo` 会自动编译 Release（约 13 分钟；mihomo 分支会额外拉取
+内核二进制与地理库，约 15 分钟）。本地未配置证书时使用默认调试签名；要与云端一致的覆盖签名，把密钥放到
+`app/wearos_fixed.jks` 并配置 `KEY_STORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`。
 
-局部页面适配：部分次级弹窗与搜索页顶部筛选栏仍在持续收口圆弧内边距适配中。
+## 已知限制
 
-致谢与声明
-基于 CeuiLiSA/Pixiv-Shaft（classic 分支 4.9.11）修改，感谢原作者与所有贡献者的工作。
+- **以图搜图已移除**（手表上没有可用的相册选择器，且该功能收益低）
+- 手表没有 DocumentsUI，选文件只能走 App 内置的文件浏览器
+- 内核进程需要「所有文件访问」权限才能列出手表里的 YAML
+- 腾讯/三星部分机型在**熄屏**时 `adb screencap` 会返回旧帧，调试时注意先唤醒
 
-本项目沿用上游 LICENSE 开源协议；Pixiv 相关商标及作品版权归 pixiv Inc. 所有，本客户端与官方无任何隶属关系。
+## 致谢与声明
 
+基于 [CeuiLiSA/Pixiv-Shaft](https://github.com/CeuiLiSA/Pixiv-Shaft)（classic 分支 4.9.11）修改，感谢原作者与所有贡献者。
+本项目沿用上游 **GPL-2.0**；`wearos-mod-mihomo` 随包分发的 mihomo 内核与地理库为 **GPL-3.0**（独立进程聚合分发），
+详见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)。Pixiv 相关商标及作品版权归 pixiv Inc. 所有，本客户端与官方无隶属关系。
