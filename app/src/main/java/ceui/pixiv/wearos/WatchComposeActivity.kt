@@ -24,14 +24,17 @@ import ceui.pixiv.wearos.ui.FilePickerScreen
 import ceui.pixiv.wearos.ui.FollowingUsersScreen
 import ceui.pixiv.wearos.ui.HomeScreen
 import ceui.pixiv.wearos.ui.HomeState
+import ceui.pixiv.wearos.ui.IllustListSession
 import ceui.pixiv.wearos.ui.ImageViewerScreen
 import ceui.pixiv.wearos.ui.LoginScreen
 import ceui.pixiv.wearos.ui.MihomoNodesScreen
 import ceui.pixiv.wearos.ui.ProfileScreen
 import ceui.pixiv.wearos.ui.RelatedScreen
 import ceui.pixiv.wearos.ui.SearchScreen
+import ceui.pixiv.wearos.ui.SearchSession
 import ceui.pixiv.wearos.ui.SeriesScreen
 import ceui.pixiv.wearos.ui.SettingsScreen
+import ceui.pixiv.wearos.ui.UserListSession
 import ceui.pixiv.wearos.ui.WatchAppTheme
 import ceui.pixiv.wearos.ui.WatchToastBus
 import ceui.pixiv.wearos.ui.WatchToastHost
@@ -57,17 +60,29 @@ class WatchComposeActivity : ComponentActivity() {
 /** 手表端的路由。作品对象直接在内存里传，不走 Intent / Serializable。 */
 sealed interface WatchRoute {
     data object Home : WatchRoute
-    data class Search(val word: String = "") : WatchRoute
+    data class Search(
+        val word: String = "",
+        val session: SearchSession = SearchSession(),
+    ) : WatchRoute
     data class Detail(val illust: Illust) : WatchRoute
     data class Viewer(val illust: Illust) : WatchRoute
     data object Profile : WatchRoute
     data object Settings : WatchRoute
     data object MihomoNodes : WatchRoute
     data object FilePicker : WatchRoute
-    data object FollowingUsers : WatchRoute
-    data class Artist(val userId: Long) : WatchRoute
-    data class Related(val illustId: Long) : WatchRoute
-    data class Series(val seriesId: Long) : WatchRoute
+    data class FollowingUsers(val session: UserListSession = UserListSession()) : WatchRoute
+    data class Artist(
+        val userId: Long,
+        val session: IllustListSession = IllustListSession(),
+    ) : WatchRoute
+    data class Related(
+        val illustId: Long,
+        val session: IllustListSession = IllustListSession(),
+    ) : WatchRoute
+    data class Series(
+        val seriesId: Long,
+        val session: IllustListSession = IllustListSession(),
+    ) : WatchRoute
 }
 
 @Composable
@@ -110,6 +125,7 @@ private fun WatchApp() {
 
                     is WatchRoute.Search -> SearchScreen(
                         initialWord = route.word,
+                        session = route.session,
                         onOpenDetail = { illust -> push(WatchRoute.Detail(illust)) },
                         onBack = pop,
                     )
@@ -134,7 +150,7 @@ private fun WatchApp() {
                             homeState.source = FeedSource.BOOKMARK
                             backToHome()
                         },
-                        onOpenFollowingUsers = { push(WatchRoute.FollowingUsers) },
+                        onOpenFollowingUsers = { push(WatchRoute.FollowingUsers()) },
                         onOpenSettings = { push(WatchRoute.Settings) },
                         onLoggedOut = {
                             homeState.feed.reset()
@@ -165,25 +181,29 @@ private fun WatchApp() {
                         onBack = pop,
                     )
 
-                    WatchRoute.FollowingUsers -> FollowingUsersScreen(
+                    is WatchRoute.FollowingUsers -> FollowingUsersScreen(
+                        session = route.session,
                         onOpenArtist = { userId -> push(WatchRoute.Artist(userId)) },
                         onBack = pop,
                     )
 
                     is WatchRoute.Artist -> ArtistScreen(
                         userId = route.userId,
+                        session = route.session,
                         onOpenDetail = { illust -> push(WatchRoute.Detail(illust)) },
                         onBack = pop,
                     )
 
                     is WatchRoute.Related -> RelatedScreen(
                         illustId = route.illustId,
+                        session = route.session,
                         onOpenDetail = { illust -> push(WatchRoute.Detail(illust)) },
                         onBack = pop,
                     )
 
                     is WatchRoute.Series -> SeriesScreen(
                         seriesId = route.seriesId,
+                        session = route.session,
                         onOpenDetail = { illust -> push(WatchRoute.Detail(illust)) },
                         onBack = pop,
                     )

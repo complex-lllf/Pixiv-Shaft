@@ -33,19 +33,18 @@ private const val USERS_PAGE_SIZE = 30
  */
 @Composable
 fun FollowingUsersScreen(
+    session: UserListSession,
     onOpenArtist: (Long) -> Unit,
     onBack: () -> Unit,
 ) {
-    val listState = rememberScalingLazyListState()
+    val listState = rememberRestoredScroll(session.scroll)
     val scope = rememberCoroutineScope()
 
-    var users by remember { mutableStateOf<List<User>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var finished by remember { mutableStateOf(false) }
 
     suspend fun load(reset: Boolean) {
-        if (loading || (!reset && finished)) {
+        if (loading || (!reset && session.finished)) {
             return
         }
         loading = true
@@ -53,16 +52,16 @@ fun FollowingUsersScreen(
             error = null
         }
         try {
-            val offset = if (reset) null else users.size
+            val offset = if (reset) null else session.users.size
             val page = Client.appApi.getFollowUser(
                 SessionManager.loggedInUid,
                 Params.TYPE_PUBLIC,
                 offset,
             )
             val pageUsers = page.user_previews.orEmpty().mapNotNull { it.user }
-            users = if (reset) pageUsers else (users + pageUsers).distinctBy { it.id }
+            session.users = if (reset) pageUsers else (session.users + pageUsers).distinctBy { it.id }
             if (pageUsers.isEmpty()) {
-                finished = true
+                session.finished = true
             }
         } catch (t: Throwable) {
             if (t is CancellationException) throw t
@@ -71,7 +70,8 @@ fun FollowingUsersScreen(
         loading = false
     }
 
-    LaunchedEffect(Unit) { load(true) }
+    // 已经加载过（从别页返回）就不再重来一遍，列表和位置都还在。
+    LaunchedEffect(Unit) { if (session.users.isEmpty()) load(true) }
 
     AppScaffold {
         ScreenScaffold(
@@ -91,16 +91,16 @@ fun FollowingUsersScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                if (loading && users.isEmpty()) {
+                if (loading && session.users.isEmpty()) {
                     item { StatusText("加载中…") }
                 }
                 error?.let { message ->
                     item { StatusText(message) }
                 }
-                items(users, key = { it.id }) { user ->
+                items(session.users, key = { it.id }) { user ->
                     WatchUserCard(user = user, onClick = { onOpenArtist(user.id) })
                 }
-                if (!finished) {
+                if (!session.finished) {
                     item {
                         CompactButton(
                             onClick = { scope.launch { load(false) } },

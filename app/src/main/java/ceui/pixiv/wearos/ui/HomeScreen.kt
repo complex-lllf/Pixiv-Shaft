@@ -87,6 +87,12 @@ class HomeState {
     var rankMode by mutableStateOf(RankMode.DAY)
     val feed = IllustFeedState()
 
+    /**
+     * 首页列表的滚动位置。首页在进详情/看图时会被整个移出组合，列表 state 一起丢掉，
+     * 返回就弹回顶部；把位置放在这里的 HomeState 上（它活在 WatchApp 里）才能原地返回。
+     */
+    val scroll = WatchScrollMemory()
+
     /** 上一次真正拉过数据的组合；回到首页时用它判断「要不要重新拉」。 */
     var loadedSource: FeedSource? = null
     var loadedRankMode: RankMode? = null
@@ -105,7 +111,7 @@ fun HomeScreen(
     onOpenProfile: () -> Unit,
     onOpenDetail: (Illust) -> Unit,
 ) {
-    val listState = rememberScalingLazyListState()
+    val listState = rememberRestoredScroll(state.scroll)
     val scope = rememberCoroutineScope()
     val feed = state.feed
 
@@ -179,6 +185,9 @@ fun HomeScreen(
             state.loadedSource = state.source
             state.loadedRankMode = state.rankMode
             feed.reset()
+            // 换来源 / 换榜单周期 → 回到顶部（只有用户主动切换时才重置）。
+            state.scroll.reset()
+            scope.launch { runCatching { listState.scrollToItem(0) } }
             loadFeed(feed, state.source, state.rankMode, reset = true)
         }
     }
