@@ -38,9 +38,12 @@ object WatchLocalProxy {
         return Proxy(Proxy.Type.HTTP, InetSocketAddress(parsed.first, parsed.second))
     }
 
-    private fun isListening(host: String, port: Int): Boolean = runCatching {
+    private fun isListening(host: String, port: Int): Boolean =
+        probeOnce(host, port, 150) || probeOnce(host, port, 350)
+
+    private fun probeOnce(host: String, port: Int, timeoutMs: Int): Boolean = runCatching {
         java.net.Socket().use { socket ->
-            socket.connect(InetSocketAddress(host, port), 120)
+            socket.connect(InetSocketAddress(host, port), timeoutMs)
             true
         }
     }.getOrDefault(false)

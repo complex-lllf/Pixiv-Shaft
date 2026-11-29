@@ -163,10 +163,9 @@ fun SettingsScreen(
                                             MihomoNodes.sync(restoreSaved = true)
                                             // 图片/下载 client 是懒汉单例，必须在代理打开之后重建，
                                             // 否则图片仍然走直连（接口正常、缩略图全灰）。
-                                            ceui.pixiv.wearos.WatchDiag.log("resetting clients")
-                                            ceui.lisa.activities.Shaft.resetImageClient()
-                                            ceui.pixiv.api.Client.reset()
-                                            ceui.pixiv.wearos.WatchDiag.log("clients reset done")
+                                            // 不要在启动成功后再重建 client：start() 已经在「端口确认可连」
+                                            // 之后重建过，这里再重建一旦瞬时探活失败，会把带代理的 client
+                                            // 覆盖成直连（实测就是这样又变成 0 条连接）。
                                             WatchToastBus.show("内核已启动：$port")
                                             ceui.lisa.utils.Common.restart()
                                         }
