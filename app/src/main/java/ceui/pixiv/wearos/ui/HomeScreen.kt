@@ -97,6 +97,9 @@ class HomeState {
     /** 上一次真正拉过数据的组合；回到首页时用它判断「要不要重新拉」。 */
     var loadedSource: FeedSource? = null
     var loadedRankMode: RankMode? = null
+
+    /** 当前这一轮加载的 Job：切来源时先取消，避免上一来源的响应迟到写进新列表。 */
+    var loadJob: kotlinx.coroutines.Job? = null
 }
 
 /**
@@ -146,7 +149,8 @@ fun HomeScreen(
     // 用户会以为「下拉没反应」。
     val refresh: () -> Unit = {
         if (!feed.loading) {
-            scope.launch {
+            state.loadJob?.cancel()
+            state.loadJob = scope.launch {
                 feed.loading = true
                 feed.error = null
                 try {
@@ -245,11 +249,14 @@ fun HomeScreen(
         if (needsLoad) {
             state.loadedSource = state.source
             state.loadedRankMode = state.rankMode
+            state.loadJob?.cancel()
             feed.reset()
             // 换来源 / 换榜单周期 → 回到顶部（只有用户主动切换时才重置）。
             state.scroll.reset()
             scope.launch { runCatching { listState.scrollToItem(0) } }
-            loadFeed(feed, state.source, state.rankMode, reset = true)
+            state.loadJob = scope.launch {
+                loadFeed(feed, state.source, state.rankMode, reset = true)
+            }
         }
     }
 
@@ -499,7 +506,13 @@ internal suspend fun loadFeed(
     }
     try {
         val page = if (reset) fetchFirstPage(source, rankMode) else fetchNextPage(feed.nextUrl)
-        feed.append(page.first, page.second)
+        if (reset) {
+            // 换来源 / 刷新：整页替换。用 append 的话，上一来源迟到的响应会混进来
+            // （实测「收藏页的作品出现在排行页」）。
+            feed.replace(page.first, page.second)
+        } else {
+            feed.append(page.first, page.second)
+        }
     } catch (t: Throwable) {
         if (t is CancellationException) throw t
         feed.error = "加载失败：" + (t.message ?: t.javaClass.simpleName)
