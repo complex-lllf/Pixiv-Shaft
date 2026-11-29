@@ -31,3 +31,7 @@ build-out/
 
 # mihomo 内核二进制（CI 构建时现拉）
 app/src/main/jniLibs/
+
+# 本地 CI 监控脚本的临时产物
+.watch/
+
