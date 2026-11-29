@@ -58,6 +58,21 @@ object WatchPrefs {
             runCatching { store.encode(KEY_MIHOMO_SELECTED_NODE, value.trim()) }
         }
 
+
+    /** 内核控制口（App 重启后要还能读回，见 WatchMihomo 的 adopted 探测）。 */
+    var mihomoControllerPort: Int
+        get() = runCatching { store.decodeInt("watch_mihomo_ctrl_port", 9090) }.getOrDefault(9090)
+        set(value) {
+            runCatching { store.encode("watch_mihomo_ctrl_port", value) }
+        }
+
+    /** 控制口 secret（机场 YAML 里可能带）。 */
+    var mihomoControllerSecret: String
+        get() = runCatching { store.decodeString("watch_mihomo_ctrl_secret", "") }.getOrNull().orEmpty()
+        set(value) {
+            runCatching { store.encode("watch_mihomo_ctrl_secret", value) }
+        }
+
     /** 上次导入的配置文件文件名（设置页显示用）。 */
     var mihomoConfigSource: String
         get() = runCatching { store.decodeString(KEY_MIHOMO_CONFIG_SOURCE, "") }.getOrNull().orEmpty()

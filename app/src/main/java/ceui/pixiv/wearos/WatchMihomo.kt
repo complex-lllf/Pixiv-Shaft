@@ -30,15 +30,42 @@ object WatchMihomo {
     var activePort: Int = DEFAULT_PORT
         private set
 
-    /** 内核 RESTful 控制口（`external-controller`），节点列表/切换/测速都打这里。 */
-    @Volatile
-    var controllerPort: Int = DEFAULT_CONTROLLER_PORT
-        private set
+    /**
+     * 内核 RESTful 控制口（`external-controller`），节点列表/切换/测速都打这里。
+     *
+     * <p>存在 MMKV 而不是内存字段：启动内核后 App 会重启（代理要在新进程生效），
+     * 重启后进程句柄没了，但内核还在跑 —— 得靠持久化的端口/secret 把它「认」回来。
+     */
+    var controllerPort: Int
+        get() = WatchPrefs.mihomoControllerPort
+        set(value) {
+            WatchPrefs.mihomoControllerPort = value
+        }
 
     /** 用户 YAML 里如果写了 `secret`，请求控制口要带 Bearer。 */
+    var controllerSecret: String
+        get() = WatchPrefs.mihomoControllerSecret
+        set(value) {
+            WatchPrefs.mihomoControllerSecret = value
+        }
+
+    /** 内核是否在跑（含「App 重启后子进程仍在」的情况，见 [refreshRunningState]）。 */
     @Volatile
-    var controllerSecret: String = ""
-        private set
+    private var adoptedRunning = false
+
+    /** 由 UI 在 IO 线程调用：主动探测一次内核是否还活着。 */
+    suspend fun refreshRunningState() {
+        adoptedRunning = withContext(Dispatchers.IO) {
+            isAlive(process) || controllerAlive()
+        }
+    }
+
+    private fun controllerAlive(): Boolean = runCatching {
+        java.net.Socket().use { socket ->
+            socket.connect(java.net.InetSocketAddress("127.0.0.1", controllerPort), 180)
+            true
+        }
+    }.getOrDefault(false)
 
     fun homeDir(context: Context): File = File(context.filesDir, "mihomo").apply { mkdirs() }
 
@@ -69,7 +96,7 @@ object WatchMihomo {
         }
     }
 
-    fun isRunning(): Boolean = isAlive(process)
+    fun isRunning(): Boolean = isAlive(process) || adoptedRunning
 
     /** 配置是否已导入（有 `config.yaml` 且有内容）。 */
     fun hasConfig(context: Context): Boolean =
@@ -203,6 +230,7 @@ object WatchMihomo {
 
             process = started
             activePort = port
+            adoptedRunning = true
 
             if (!waitForPort(port)) {
                 val exitCode = runCatching { started.exitValue() }.getOrNull()
@@ -231,7 +259,44 @@ object WatchMihomo {
     fun stop() {
         val target = process
         process = null
+        adoptedRunning = false
         runCatching { target?.destroy() }
+        killAdoptedCores()
+    }
+
+
+    /**
+     * 杀掉「App 重启后遗留」的内核进程。
+     *
+     * <p>启动内核后 App 会重启一次（代理要新进程才生效），重启后就没有 `Process` 句柄了；
+     * 用户在设置页点「停止」时得真能停掉。这里扫 `/proc`：只处理 **本 uid**、
+     * `cmdline` 里带 `libmihomo.so` 的进程，用 [android.os.Process.killProcess] 发信号
+     * （同 uid 才允许，因此不需要 root）。
+     */
+    private fun killAdoptedCores() {
+        if (isAlive(process)) {
+            return
+        }
+        val myUid = android.os.Process.myUid()
+        runCatching {
+            File("/proc").listFiles()?.forEach { dir ->
+                val pidText = dir.name
+                if (pidText.isEmpty() || !pidText.all { it.isDigit() }) {
+                    return@forEach
+                }
+                val cmdline = runCatching { File(dir, "cmdline").readText() }.getOrNull().orEmpty()
+                if (!cmdline.contains(BINARY_NAME)) {
+                    return@forEach
+                }
+                val status = runCatching { File(dir, "status").readText() }.getOrNull().orEmpty()
+                val uidLine = status.lineSequence().firstOrNull { it.startsWith("Uid:") }.orEmpty()
+                if (!uidLine.contains(myUid.toString())) {
+                    return@forEach
+                }
+                android.util.Log.i("WatchMihomo", "killing adopted core pid=" + pidText)
+                android.os.Process.killProcess(pidText.toInt())
+            }
+        }
     }
 
     // ── 内部 ────────────────────────────────────────────────────────────
