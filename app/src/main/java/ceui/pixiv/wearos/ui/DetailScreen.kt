@@ -79,7 +79,7 @@ fun DetailScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val listState = rememberScalingLazyListState()
+    val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
 
     var detail by remember(illust.id) { mutableStateOf(illust) }
     var bookmarked by remember(illust.id) { mutableStateOf(illust.isBookmarked) }
