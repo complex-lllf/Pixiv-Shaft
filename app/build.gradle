@@ -238,8 +238,9 @@ android {
 
     sourceSets {
         main {
-            //jni库的调用会到资源文件夹下libs里面找so文件
-            jniLibs.srcDirs = ['libs']
+            // jni 库默认到 libs/ 下找 so；src/main/jniLibs 也要认，
+            // 否则 CI 塞进来的 libmihomo.so 会被静默丢掉（APK 里根本没有这个 .so）。
+            jniLibs.srcDirs = ['libs', 'src/main/jniLibs']
         }
         // MigrationTestHelper 在设备上从 assets 读取历史 schema，创建旧版数据库并校验迁移结果。
         androidTest.assets.srcDirs += files("$projectDir/schemas")
@@ -249,15 +250,6 @@ android {
         cmake {
             path file('src/main/cpp/CMakeLists.txt')
             version = '3.22.1'
-        }
-    }
-
-    // mihomo 是 Go 编译的独立可执行文件，被 AGP 当 .so 打包时不能 strip，
-    // 否则符号表被裁掉后 exec 会直接失败。
-    packagingOptions {
-        jniLibs {
-            keepDebugSymbols += ["**/libmihomo.so"]
-            useLegacyPackaging = true
         }
     }
 
@@ -273,6 +265,9 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            // mihomo 是 Go 编译的独立可执行文件（不是给 System.loadLibrary 用的），
+            // 被 AGP 当 .so 打包时不能 strip，否则 exec 会直接失败。
+            keepDebugSymbols += ["**/libmihomo.so"]
         }
         resources {
             excludes += ['META-INF/MANIFEST.MF']
