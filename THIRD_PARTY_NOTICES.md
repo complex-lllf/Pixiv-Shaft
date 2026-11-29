@@ -15,6 +15,11 @@ shaders, adapted only to the local package and application utility APIs.
 
 The full GPL v2 license text is available in [LICENSE](./LICENSE).
 
+## 适用范围
+
+下面两项**只随 `wearos-mod-mihomo` 分支的 APK 分发**；`wearos-mod` 分支的 APK 里不包含它们。
+本仓库自身代码仍按根目录 [LICENSE](./LICENSE) 的 **GPL-2.0** 发布，不会因为聚合分发而被改成 GPL-3.0。
+
 ## mihomo (Clash Meta) — `wearos-mod-mihomo` 分支
 
 - Version: **v1.19.34**
