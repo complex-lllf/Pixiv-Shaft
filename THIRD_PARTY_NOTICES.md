@@ -14,3 +14,26 @@ shaders, adapted only to the local package and application utility APIs.
 - License: GNU General Public License, version 2
 
 The full GPL v2 license text is available in [LICENSE](./LICENSE).
+
+## mihomo (Clash Meta) — `wearos-mod-mihomo` 分支
+
+- Version: **v1.19.34**
+- License: **GNU General Public License v3.0 (GPL-3.0)**
+- Upstream source: https://github.com/MetaCubeX/mihomo/tree/v1.19.34
+- License text: https://github.com/MetaCubeX/mihomo/blob/v1.19.34/LICENSE
+- Shipped as: `libmihomo.so` (the official `mihomo-android-arm64-v8` / `mihomo-android-armv7`
+  build, unmodified), placed in `jniLibs/`; the CI workflow downloads it from the upstream
+  release at build time. Only `llvm-strip --strip-all` is applied (symbols removed, no logic change).
+- Why this does not relicense the app: the kernel is a **separate executable** started with
+  `ProcessBuilder` and talked to over a local TCP port; it is not linked into the app, so it is
+  distributed as an aggregate (separate works).
+- Corresponding source for the exact binary we ship: the upstream tag linked above. If an
+  offline copy is needed, open an issue and we will provide a source archive.
+
+## meta-rules-dat (geodata) — `wearos-mod-mihomo` 分支
+
+- Version: **latest** (fetched at build time)
+- License: **GNU General Public License v3.0 (GPL-3.0)**
+- Upstream source/data: https://github.com/MetaCubeX/meta-rules-dat
+- License text: https://github.com/MetaCubeX/meta-rules-dat/blob/master/LICENSE
+- Shipped as: `Country.mmdb`, `geosite.dat` in assets, copied to the app's private dir on first run.
