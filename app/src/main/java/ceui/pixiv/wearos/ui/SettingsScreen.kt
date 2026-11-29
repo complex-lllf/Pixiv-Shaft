@@ -122,6 +122,15 @@ fun SettingsScreen(
                         },
                     )
                 }
+                // 可视版本号（versionName + versionCode）
+                item {
+                    Text(
+                        text = "版本 " + appVersionLabel(context),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 24.dp, top = 8.dp),
+                    )
+                }
                 item {
                     Text(
                         text = "Refresh Token",
@@ -149,6 +158,19 @@ fun SettingsScreen(
         }
     }
 }
+
+
+/** 设置页显示的版本号：`versionName (versionCode)`。 */
+private fun appVersionLabel(context: Context): String = runCatching {
+    val info = context.packageManager.getPackageInfo(context.packageName, 0)
+    val code = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+        info.longVersionCode
+    } else {
+        @Suppress("DEPRECATION")
+        info.versionCode.toLong()
+    }
+    (info.versionName ?: "?") + " (" + code + ")"
+}.getOrDefault("未知")
 
 private fun maskedRefreshToken(): String {
     val token = SessionManager.refreshToken ?: return "当前没有登录"
