@@ -59,6 +59,14 @@ object WatchPrefs {
         }
 
 
+
+    /** 订阅 YAML 里 `proxy-groups` 的组名（按顺序，换行分隔）：节点页优先用这些组。 */
+    var mihomoGroups: String
+        get() = runCatching { store.decodeString("watch_mihomo_groups", "") }.getOrNull().orEmpty()
+        set(value) {
+            runCatching { store.encode("watch_mihomo_groups", value) }
+        }
+
     /** 内核控制口（App 重启后要还能读回，见 WatchMihomo 的 adopted 探测）。 */
     var mihomoControllerPort: Int
         get() = runCatching { store.decodeInt("watch_mihomo_ctrl_port", 9090) }.getOrDefault(9090)

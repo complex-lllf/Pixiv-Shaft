@@ -41,7 +41,7 @@ fun rememberPullToRefreshModifier(
     threshold: Dp = 44.dp,
 ): Modifier {
     val density = LocalDensity.current
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberRefreshHaptic()
     val thresholdPx = remember(density, threshold) { with(density) { threshold.toPx() } }
 
     val refreshing by rememberUpdatedState(isRefreshing)
@@ -95,7 +95,7 @@ fun rememberPullToRefreshModifier(
                             if (progress >= 1f && !hapticFired) {
                                 android.util.Log.i("WatchPull2", "READY (haptic)")
                                 hapticFired = true
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                haptic()
                             } else if (progress < 0.85f) {
                                 hapticFired = false
                             }

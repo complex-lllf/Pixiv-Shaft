@@ -127,13 +127,25 @@ object MihomoNodes {
         }.getOrDefault(false)
     }
 
-    /** 策略组挑选：`PROXY` → `GLOBAL` → 第一个 `Selector` 类型的组。 */
+    /**
+     * 策略组挑选。
+     *
+     * <p>**优先用订阅 YAML 里自己定义的组**（顺序即 YAML 顺序）—— 规则实际命中的就是它们。
+     * 之前直接挑 `GLOBAL`，那是 mihomo 内置的全量组，在里面点节点并不会改变实际分流，
+     * 用户会以为「选了没效果」。
+     */
     private fun pickGroup(root: JSONObject): String? {
-        if (root.optJSONObject("PROXY") != null) {
-            return "PROXY"
+        for (name in WatchPrefs.mihomoGroups.split('\n')) {
+            if (name.isBlank()) {
+                continue
+            }
+            val obj = root.optJSONObject(name) ?: continue
+            if (obj.optJSONArray("all") != null) {
+                return name
+            }
         }
-        if (root.optJSONObject("GLOBAL") != null) {
-            return "GLOBAL"
+        if (root.optJSONObject("PROXY")?.optJSONArray("all") != null) {
+            return "PROXY"
         }
         val keys = root.keys()
         while (keys.hasNext()) {

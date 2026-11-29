@@ -145,6 +145,7 @@ object WatchMihomo {
         configFile(context).writeText(patched, Charsets.UTF_8)
         activePort = port
         readControllerConfig(patched)
+        WatchPrefs.mihomoGroups = parseGroupNames(patched).joinToString("\n")
         return port
     }
 
@@ -297,6 +298,29 @@ object WatchMihomo {
                 android.os.Process.killProcess(pidText.toInt())
             }
         }
+    }
+
+
+    /** 从 YAML 里抠出 `proxy-groups` 的组名（顺序保留）。 */
+    private fun parseGroupNames(yaml: String): List<String> {
+        val start = yaml.indexOf("proxy-groups:")
+        if (start < 0) {
+            return emptyList()
+        }
+        val rest = yaml.substring(start + "proxy-groups:".length)
+        val section = buildString {
+            for (line in rest.lineSequence()) {
+                if (line.isNotBlank() && !line.first().isWhitespace() && !line.trimStart().startsWith("-")) {
+                    break
+                }
+                append(line).append('\n')
+            }
+        }
+        return Regex("(?m)^\\s*-\\s*name\\s*:\\s*[\"']?([^\"'\\n]+)")
+            .findAll(section)
+            .map { it.groupValues[1].trim() }
+            .filter { it.isNotEmpty() }
+            .toList()
     }
 
     // ── 内部 ────────────────────────────────────────────────────────────
