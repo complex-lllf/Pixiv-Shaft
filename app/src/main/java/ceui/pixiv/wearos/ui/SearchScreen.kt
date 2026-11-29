@@ -1,6 +1,8 @@
 package ceui.pixiv.wearos.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -14,7 +16,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
@@ -29,7 +33,17 @@ import ceui.pixiv.api.Client
 import ceui.pixiv.api.model.Illust
 import ceui.pixiv.wearos.WatchPrefs
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+/** 一条「相关标签」候选：真实搜索用的词 + pixiv 给的中文译名（可能没有）。 */
+private data class TagSuggestion(val tag: String, val translated: String?)
+
+/** 自动补全防抖：边打字边发请求会把 pixiv 打爆，也会让结果来回跳。 */
+private const val SUGGEST_DEBOUNCE_MS = 320L
+
+/** 「相关标签」最多显示几个 —— 手表屏就那么大，多了反而点不准。 */
+private const val MAX_SUGGESTIONS = 6
 
 /** 搜索范围（对应 `search_target`；null = 不带该参数 = 服务端默认的部分匹配）。 */
 enum class SearchTargetOption(val label: String, val apiValue: String?) {
@@ -46,10 +60,11 @@ enum class SortOption(val label: String, val apiValue: String) {
 }
 
 /**
- * 搜索页：输入框 + 搜索范围 / 排序 + 历史词条 + 结果流。
+ * 搜索页：输入框 + 相关标签 + 搜索范围 / 排序 + 历史词条 + 结果流。
  *
  * <p>以图搜图已按要求整块移除，页面里不再有第二个「用图片搜」的入口。
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SearchScreen(
     initialWord: String,
@@ -64,6 +79,9 @@ fun SearchScreen(
     // 输入词 / 范围 / 排序都存在会话里：进详情再返回，输入框和结果都还在。
     var history by remember { mutableStateOf(WatchPrefs.searchHistory()) }
 
+    // 「相关标签」候选词：边打字边从 pixiv 的自动补全接口取。
+    var suggestions by remember { mutableStateOf<List<TagSuggestion>>(emptyList()) }
+
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val submit: () -> Unit = {
         // 提交后主动清焦点：Gboard 才会收起，不然搜完了键盘还压在上面。
@@ -72,6 +90,8 @@ fun SearchScreen(
         if (word.isNotEmpty() && !feed.loading) {
             WatchPrefs.rememberSearch(word)
             history = WatchPrefs.searchHistory()
+            // 记下「已经搜过的词」：输入框内容与它一致时不再弹相关标签。
+            session.submitted = word
             feed.reset()
             // 提交新关键词 → 列表回到顶部。
             session.scroll.reset()
@@ -102,6 +122,31 @@ fun SearchScreen(
             session.keyword = initialWord
             submit()
         }
+    }
+    // 相关标签：停止输入 320ms 才发请求；换词时协程自动取消，旧结果不会顶掉新的。
+    LaunchedEffect(session.keyword, session.submitted) {
+        val word = session.keyword.trim()
+        if (word.isEmpty() || word == session.submitted) {
+            suggestions = emptyList()
+            return@LaunchedEffect
+        }
+        delay(SUGGEST_DEBOUNCE_MS)
+        suggestions = runCatching {
+            Client.appApi.searchAutocomplete(word)
+                .getList()
+                .orEmpty()
+                .mapNotNull { bean ->
+                    val tag = bean.getTag().trim()
+                    if (tag.isEmpty()) {
+                        null
+                    } else {
+                        TagSuggestion(tag, bean.getTranslated_name()?.trim()?.takeIf { it.isNotEmpty() })
+                    }
+                }
+                // 译名不同但原名相同的会重复，去重后再截断。
+                .distinctBy { it.tag }
+                .take(MAX_SUGGESTIONS)
+        }.getOrDefault(emptyList())
     }
     PagingEffect(listState = listState, state = feed, onLoadMore = loadMore)
 
@@ -142,6 +187,43 @@ fun SearchScreen(
                                 onSubmit = submit,
                                 modifier = Modifier.padding(top = 2.dp),
                             )
+                            if (suggestions.isNotEmpty()) {
+                                Text(
+                                    text = "相关标签",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 24.dp, top = 6.dp),
+                                )
+                                FlowRow(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 6.dp, end = 6.dp, top = 2.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(
+                                        4.dp,
+                                        Alignment.CenterHorizontally,
+                                    ),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    maxItemsInEachRow = 2,
+                                ) {
+                                    suggestions.forEach { suggestion ->
+                                        CompactButton(
+                                            onClick = {
+                                                session.keyword = suggestion.tag
+                                                submit()
+                                            },
+                                            label = {
+                                                Text(
+                                                    text = suggestion.translated?.let {
+                                                        suggestion.tag + " · " + it
+                                                    } ?: suggestion.tag,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            },
+                                        )
+                                    }
+                                }
+                            }
                             OptionRow(
                                 title = "范围",
                                 modifier = Modifier.padding(top = 4.dp),

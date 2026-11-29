@@ -66,6 +66,9 @@ class SearchSession {
     var keyword by mutableStateOf("")
     var target by mutableStateOf(SearchTargetOption.PARTIAL)
     var sort by mutableStateOf(SortOption.NEWEST)
+
+    /** 上一个真正提交搜索的词：输入框内容与它一致时不再弹「相关标签」。 */
+    var submitted by mutableStateOf("")
 }
 
 /** 关注画师列表会话（`offset` 翻页，数据自己存着）。 */
