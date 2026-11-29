@@ -93,16 +93,10 @@ private fun WatchApp() {
     val toastState = WatchToastBus.state
 
     // 上次启动的内核可能还在跑（App 重启不影响子进程），开屏探一次控制口。
-    // 探不到但代理还开着 → 自动切回直连：否则所有请求都会撞上「Failed to connect to 127.0.0.1:7890」，
-    // 界面看起来就像整个 App 坏了。
+    // 注意：这里**不要**自动关掉代理开关 —— 探活只是刷新 UI 状态；
+    // 代理是否真的挂上由 WatchLocalProxy.proxyOrNull() 的端口探测决定（探不到就跳过代理走直连）。
     androidx.compose.runtime.LaunchedEffect(Unit) {
-        val mihomo = ceui.pixiv.wearos.WatchMihomo
-        val prefs = ceui.pixiv.wearos.WatchPrefs
-        mihomo.refreshRunningState()
-        if (!mihomo.isRunning() && prefs.localProxyEnabled) {
-            prefs.localProxyEnabled = false
-            ceui.pixiv.wearos.ui.WatchToastBus.show("内核没在运行，已切回直连")
-        }
+        ceui.pixiv.wearos.WatchMihomo.refreshRunningState()
     }
 
     WatchAppTheme {

@@ -25,9 +25,13 @@ object WatchLocalProxy {
         val parsed = parse(WatchPrefs.localProxyAddress) ?: return null
         // 代理端口没人监听（通常是内核没跑）时不要挂代理，否则所有请求都会撞
         // 「Failed to connect to 127.0.0.1:7890」，界面看起来像整个 App 坏了。
-        // 这里顺手把开关关掉，下一次请求就走直连。
-        if (!isListening(parsed.first, parsed.second)) {
-            runCatching { WatchPrefs.localProxyEnabled = false }
+        // 但**不要**把开关关掉：否则内核一起来，用户还得手动再开一次。
+        val listening = isListening(parsed.first, parsed.second)
+        android.util.Log.i(
+            "WatchProxy",
+            "proxy check enabled=${WatchPrefs.localProxyEnabled} addr=${parsed.first}:${parsed.second} listening=$listening",
+        )
+        if (!listening) {
             return null
         }
         return Proxy(Proxy.Type.HTTP, InetSocketAddress(parsed.first, parsed.second))

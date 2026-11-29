@@ -60,9 +60,12 @@ object WatchMihomo {
         }
     }
 
-    private fun controllerAlive(): Boolean = runCatching {
+    private fun controllerAlive(): Boolean =
+        portAlive(controllerPort) || portAlive(activePort)
+
+    private fun portAlive(port: Int): Boolean = runCatching {
         java.net.Socket().use { socket ->
-            socket.connect(java.net.InetSocketAddress("127.0.0.1", controllerPort), 180)
+            socket.connect(java.net.InetSocketAddress("127.0.0.1", port), 400)
             true
         }
     }.getOrDefault(false)
