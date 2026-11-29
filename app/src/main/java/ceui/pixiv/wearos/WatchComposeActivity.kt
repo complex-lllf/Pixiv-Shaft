@@ -92,6 +92,11 @@ private fun WatchApp() {
     val homeState = remember { HomeState() }
     val toastState = WatchToastBus.state
 
+    // 上次启动的内核可能还在跑（App 重启不影响子进程），开屏探一次控制口。
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        ceui.pixiv.wearos.WatchMihomo.refreshRunningState()
+    }
+
     WatchAppTheme {
         Box(modifier = Modifier.fillMaxSize()) {
             if (!loggedIn) {

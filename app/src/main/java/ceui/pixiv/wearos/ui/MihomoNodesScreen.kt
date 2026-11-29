@@ -46,6 +46,8 @@ fun MihomoNodesScreen(onBack: () -> Unit) {
     var syncing by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
+        WatchMihomo.refreshRunningState()
+        running = WatchMihomo.isRunning()
         if (running) {
             syncing = true
             MihomoNodes.sync(restoreSaved = true)

@@ -60,11 +60,17 @@ fun SettingsScreen(
     var cacheMb by remember { mutableStateOf<Float?>(null) }
     var clearing by remember { mutableStateOf(false) }
     var proxyEnabled by remember { mutableStateOf(WatchPrefs.localProxyEnabled) }
+    // 启动内核后 App 重启过一次，进程句柄丢了，得主动探一次控制口才知道内核还在不在。
     var mihomoRunning by remember { mutableStateOf(WatchMihomo.isRunning()) }
     var hasConfig by remember { mutableStateOf(WatchMihomo.hasConfig(context)) }
     var configName by remember { mutableStateOf(WatchPrefs.mihomoConfigSource) }
 
     // 内核在跑就把节点列表拉一次（并恢复上次手动选的节点），设置页才好显示当前节点名。
+    LaunchedEffect(Unit) {
+        WatchMihomo.refreshRunningState()
+        mihomoRunning = WatchMihomo.isRunning()
+    }
+
     LaunchedEffect(mihomoRunning, configName) {
         hasConfig = WatchMihomo.hasConfig(context)
         if (mihomoRunning) {
