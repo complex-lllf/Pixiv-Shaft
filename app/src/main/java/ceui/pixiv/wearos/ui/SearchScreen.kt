@@ -173,6 +173,17 @@ fun SearchScreen(
                                     icon = { Icon(Icons.Filled.Close, contentDescription = null) },
                                     label = { Text("返回") },
                                 )
+                                // 分词：把整句切成多个标签（空格分隔），pixiv 侧就是多标签搜索。
+                                // 只改输入框、不直接搜 —— 用户还要看一眼结果、必要时再改。
+                                CompactButton(
+                                    onClick = {
+                                        val query = TagSplitter.toQuery(session.keyword)
+                                        if (query.isNotEmpty()) {
+                                            session.keyword = query
+                                        }
+                                    },
+                                    label = { Text("分词") },
+                                )
                                 CompactButton(
                                     onClick = submit,
                                     colors = ButtonDefaults.buttonColors(),
@@ -186,6 +197,9 @@ fun SearchScreen(
                                 placeholder = "标签 / 作品名",
                                 onSubmit = submit,
                                 modifier = Modifier.padding(top = 2.dp),
+                                // 键盘上的「搜索」只收键盘，不立刻搜 —— 否则相关标签根本没机会
+                                // 露出来；真正发请求要点页面上的「搜索」。
+                                imeActionSubmits = false,
                             )
                             if (suggestions.isNotEmpty()) {
                                 Text(

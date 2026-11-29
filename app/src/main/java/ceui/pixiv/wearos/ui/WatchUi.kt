@@ -281,6 +281,10 @@ fun StatusText(text: String, modifier: Modifier = Modifier) {
  *
  * <p>Wear M3 没有 TextField 组件（手表上官方建议走语音/手机输入），所以容器用 M3 的 Card，
  * 里面放 foundation 的 BasicTextField —— 圆角、配色、字号仍然全部来自主题 token。
+ *
+ * @param imeActionSubmits 键盘上的「搜索 / 完成」是否顺便触发 [onSubmit]。搜索页要设成
+ * `false`：键盘一收，输入框下面的「相关标签」才看得见、点得到，真正发请求交给页面上的
+ * 搜索按钮（用户要求：输完先别搜，再点一下才搜）。
  */
 @Composable
 fun WatchTextField(
@@ -289,6 +293,7 @@ fun WatchTextField(
     placeholder: String,
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
+    imeActionSubmits: Boolean = true,
 ) {
     // 按 Gboard 上的「搜索」后必须把焦点清掉，否则键盘不会收起（用户实测的 bug）。
     val focusManager = LocalFocusManager.current
@@ -312,12 +317,13 @@ fun WatchTextField(
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(
                 onSearch = {
+                    // 先收键盘，再由调用方决定要不要立刻发请求。
                     focusManager.clearFocus(force = true)
-                    onSubmit()
+                    if (imeActionSubmits) onSubmit()
                 },
                 onDone = {
                     focusManager.clearFocus(force = true)
-                    onSubmit()
+                    if (imeActionSubmits) onSubmit()
                 },
             ),
             decorationBox = { innerTextField ->
