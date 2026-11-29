@@ -44,6 +44,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
@@ -116,9 +117,16 @@ fun HomeScreen(
     val hideThresholdPx = remember(density) { with(density) { 36.dp.toPx() } }
     val showThresholdPx = remember(density) { with(density) { 14.dp.toPx() } }
 
+    // 是否真的在列表最顶部。
+    //
+    // 这里**不能**用 `centerItemIndex`：`autoCentering = null` 时它表示视口中心那一项，
+    // 列表滚到最顶时它常常是 1 / 2 而不是 0，条件永远不成立 —— 上一版下拉刷新完全没反应就是
+    // 这个原因。改成看「第一个可见项是不是 index 0，且它的偏移没被推出去」。
     val isAtTop by remember(listState) {
         derivedStateOf {
-            listState.centerItemIndex == 0 && listState.centerItemScrollOffset <= 12
+            val info = listState.layoutInfo
+            val first = info.visibleItemsInfo.firstOrNull() ?: return@derivedStateOf true
+            first.index == 0 && first.offset >= info.viewportStartOffset - 1
         }
     }
 
@@ -164,10 +172,14 @@ fun HomeScreen(
                 }
 
                 // 列表已经在最顶部，还继续往下拉 = 刷新手势。
-                // 必须在这里把滚动量**消费掉**：交给 ScalingLazyColumn 的话它自己会吃掉，
-                // onPostScroll 里就永远看不到这段位移（实测下拉无反应的根因）。
-                if (source == NestedScrollSource.UserInput && isAtTop && !pullRefreshing) {
-                    pullDistance = (pullDistance + dy).coerceAtMost(pullThresholdPx * 1.4f)
+                //
+                // 两个坑：
+                // 1. 必须在这里把位移**消费掉**，交给 ScalingLazyColumn 它自己会吃干净，
+                //    onPostScroll 里就再也看不到这段位移；
+                // 2. 不能要求 `source == UserInput`：Compose 里拖拽上报的 source 值随版本变，
+                //    判断写死会把真人手势整条过滤掉（上一版另一个哑火原因）。
+                if (isAtTop && !pullRefreshing) {
+                    pullDistance = (pullDistance + dy).coerceAtMost(pullThresholdPx)
                     if (pullDistance >= pullThresholdPx) {
                         pullDistance = 0f
                         pullRefreshing = true
@@ -179,6 +191,11 @@ fun HomeScreen(
                 return Offset.Zero
             }
 
+            override fun onPreFling(available: Velocity): Velocity {
+                // 手势结束还没拉到阈值：清掉半截位移，避免下次轻扫就触发。
+                pullDistance = 0f
+                return Velocity.Zero
+            }
         }
     }
 
