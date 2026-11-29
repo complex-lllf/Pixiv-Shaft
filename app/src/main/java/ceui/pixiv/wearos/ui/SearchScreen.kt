@@ -31,6 +31,7 @@ import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import ceui.pixiv.api.Client
 import ceui.pixiv.api.model.Illust
+import ceui.pixiv.api.model.RelatedTag
 import ceui.pixiv.wearos.WatchPrefs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -70,6 +71,7 @@ fun SearchScreen(
     initialWord: String,
     session: SearchSession,
     onOpenDetail: (Illust) -> Unit,
+    onOpenTagPicker: () -> Unit,
     onBack: () -> Unit,
 ) {
     val listState = rememberRestoredScroll(session.scroll)
@@ -97,7 +99,9 @@ fun SearchScreen(
             session.scroll.reset()
             scope.launch {
                 runCatching { listState.scrollToItem(0) }
-                searchFirstPage(feed, word, session.target, session.sort)
+                searchFirstPage(feed, word, session.target, session.sort) { related ->
+                    session.relatedTags = related
+                }
             }
         }
     }
@@ -148,6 +152,14 @@ fun SearchScreen(
                 .take(MAX_SUGGESTIONS)
         }.getOrDefault(emptyList())
     }
+    // 「选标签」页挑回来的词 → 并进输入框（已存在的标签不重复加），再清空待处理列表。
+    val picked = session.pickedTags
+    LaunchedEffect(picked.toList()) {
+        if (picked.isNotEmpty()) {
+            session.keyword = mergeTags(session.keyword, picked.toList())
+            picked.clear()
+        }
+    }
     PagingEffect(listState = listState, state = feed, onLoadMore = loadMore)
 
     AppScaffold {
@@ -180,7 +192,7 @@ fun SearchScreen(
                                     label = { Text("搜索") },
                                 )
                             }
-                            // 分词单独占一行、做得宽一点：塞进上面那排会挤成三个小胶囊，
+                            // 「选标签」单独占一行、做得宽一点：塞进上面那排会挤成三个小胶囊，
                             // 圆表边缘还容易被裁掉，点起来很难受。
                             Row(
                                 modifier = Modifier
@@ -189,14 +201,9 @@ fun SearchScreen(
                                 horizontalArrangement = Arrangement.Center,
                             ) {
                                 CompactButton(
-                                    onClick = {
-                                        val query = TagSplitter.toQuery(session.keyword)
-                                        if (query.isNotEmpty()) {
-                                            session.keyword = query
-                                        }
-                                    },
+                                    onClick = onOpenTagPicker,
                                     modifier = Modifier.fillMaxWidth(0.8f),
-                                    label = { Text("分词（切成多个标签）") },
+                                    label = { Text("选标签（搜索 → 挑 → 完成）") },
                                 )
                             }
                             WatchTextField(
@@ -209,7 +216,16 @@ fun SearchScreen(
                                 // 露出来；真正发请求要点页面上的「搜索」。
                                 imeActionSubmits = false,
                             )
-                            if (suggestions.isNotEmpty()) {
+                            // 边打字用自动补全当候选；已经搜过就用回包里的 related_tags。
+                            // （自动补全偶尔对非日文输入返回空，退到 related_tags 就不会整行消失。）
+                            val chips = suggestions.ifEmpty {
+                                session.relatedTags
+                                    .map { TagSuggestion(it.searchWord, it.translated_name?.trim()?.takeIf { t -> t.isNotEmpty() }) }
+                                    .filter { it.tag.isNotEmpty() }
+                                    .distinctBy { it.tag }
+                                    .take(MAX_SUGGESTIONS)
+                            }
+                            if (chips.isNotEmpty()) {
                                 Text(
                                     text = "相关标签",
                                     style = MaterialTheme.typography.labelSmall,
@@ -227,10 +243,10 @@ fun SearchScreen(
                                     verticalArrangement = Arrangement.spacedBy(2.dp),
                                     maxItemsInEachRow = 2,
                                 ) {
-                                    suggestions.forEach { suggestion ->
+                                    chips.forEach { suggestion ->
                                         CompactButton(
                                             onClick = {
-                                                session.keyword = suggestion.tag
+                                                session.keyword = mergeTags(session.keyword, listOf(suggestion.tag))
                                                 submit()
                                             },
                                             label = {
@@ -345,6 +361,7 @@ private suspend fun searchFirstPage(
     word: String,
     target: SearchTargetOption,
     sort: SortOption,
+    onRelatedTags: (List<RelatedTag>) -> Unit = {},
 ) {
     feed.loading = true
     feed.error = null
@@ -357,6 +374,7 @@ private suspend fun searchFirstPage(
             include_translated_tag_results = true,
         )
         feed.append(page.illusts, page.next_url)
+        onRelatedTags(page.related_tags.filter { it.searchWord.isNotEmpty() })
         if (page.illusts.isEmpty()) {
             feed.error = "没有找到作品"
         }
@@ -365,4 +383,24 @@ private suspend fun searchFirstPage(
         feed.error = "搜索失败：" + (t.message ?: t.javaClass.simpleName)
     }
     feed.loading = false
+}
+
+/**
+ * 把 [tags] 并进搜索词：按空格拆开已有的标签，重复的（忽略大小写）不重复加。
+ *
+ * <p>pixiv 里空格分隔的多个关键词 = 多标签搜索，所以「选标签」挑回来的词直接接在后面。
+ */
+private fun mergeTags(keyword: String, tags: List<String>): String {
+    val words = keyword.split(" ")
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .toMutableList()
+    tags.map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .forEach { tag ->
+            if (words.none { it.equals(tag, ignoreCase = true) }) {
+                words += tag
+            }
+        }
+    return words.joinToString(" ")
 }
