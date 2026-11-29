@@ -53,6 +53,8 @@ class WatchComposeActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ceui.pixiv.wearos.WatchDiag.init(this)
+        ceui.pixiv.wearos.WatchDiag.log("activity onCreate")
         setContent { WatchApp() }
     }
 }
