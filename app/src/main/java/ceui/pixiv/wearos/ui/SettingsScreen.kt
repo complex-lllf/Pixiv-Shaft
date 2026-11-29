@@ -32,6 +32,7 @@ import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import ceui.pixiv.session.SessionManager
 import ceui.pixiv.wearos.MihomoNodes
+import ceui.pixiv.wearos.WatchLocalProxy
 import ceui.pixiv.wearos.WatchMihomo
 import ceui.pixiv.wearos.WatchPrefs
 import com.bumptech.glide.Glide
@@ -148,8 +149,7 @@ fun SettingsScreen(
                                 mihomoRunning = false
                                 proxyEnabled = false
                                 WatchPrefs.localProxyEnabled = false
-                                ceui.lisa.activities.Shaft.resetImageClient()
-                                ceui.pixiv.api.Client.reset()
+                                WatchLocalProxy.invalidateCache()
                                 WatchToastBus.show("内核已停止")
                             } else {
                                 scope.launch {
@@ -166,6 +166,7 @@ fun SettingsScreen(
                                             // 不要在启动成功后再重建 client：start() 已经在「端口确认可连」
                                             // 之后重建过，这里再重建一旦瞬时探活失败，会把带代理的 client
                                             // 覆盖成直连（实测就是这样又变成 0 条连接）。
+                                            WatchLocalProxy.invalidateCache()
                                             WatchToastBus.show("内核已启动：$port")
                                             ceui.lisa.utils.Common.restart()
                                         }

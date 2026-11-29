@@ -240,16 +240,9 @@ object WatchMihomo {
                 )
             }
             WatchDiag.log("port ready: " + port)
-            // 关键：在这里就把图片/接口 client 重建掉。
-            //
-            // 不能指望调用方（设置页那个 coroutine）来重建：实测「内核已 spawn、端口还没起来」
-            // 的瞬间就有别处抢先建了 client（探测到 listening=false → 走直连），之后再也不重建，
-            // 表现是「内核在跑，但 /connections 一条都没有」。这里端口已确认可连，重建必带代理。
-            runCatching {
-                ceui.lisa.activities.Shaft.resetImageClient()
-                ceui.pixiv.api.Client.reset()
-                WatchDiag.log("clients rebuilt in start()")
-            }.onFailure { WatchDiag.log("client rebuild failed: " + it.message) }
+            // 不需要重建任何 OkHttp client：代理是挂在 ProxySelector 上的动态决策，
+            // 这里只要让缓存立刻失效，下一次请求就会走本地代理。
+            WatchLocalProxy.invalidateCache()
             port
         }
     }

@@ -48,7 +48,7 @@ public class Retro {
 
     private static OkHttpClient.Builder applyDirectConnect(OkHttpClient.Builder before, boolean enable) {
         // 本地代理开启时直连让位：Cronet 自己管连接，会把代理绕过。
-        if (enable && Shaft.sSettings.isDirectConnect() && !ceui.pixiv.wearos.WatchLocalProxy.isActive()) {
+        if (enable && Shaft.sSettings.isDirectConnect() && !ceui.pixiv.wearos.WatchLocalProxy.isEnabledPref()) {
             CronetInterceptor.installOn(before, Shaft.getContext());
         }
         return before;
