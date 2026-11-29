@@ -60,6 +60,14 @@ object WatchPrefs {
 
 
 
+
+    /** 上次在节点页选中的策略组，重新进入时还停在这个组。 */
+    var mihomoLastGroup: String
+        get() = runCatching { store.decodeString("watch_mihomo_last_group", "") }.getOrNull().orEmpty()
+        set(value) {
+            runCatching { store.encode("watch_mihomo_last_group", value) }
+        }
+
     /** 订阅 YAML 里 `proxy-groups` 的组名（按顺序，换行分隔）：节点页优先用这些组。 */
     var mihomoGroups: String
         get() = runCatching { store.decodeString("watch_mihomo_groups", "") }.getOrNull().orEmpty()
