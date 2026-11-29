@@ -39,10 +39,22 @@ data class AccountResponse(
 
 data class IllustResponse(
     val illusts: List<Illust> = listOf(),
-    val next_url: String? = null
+    val next_url: String? = null,
+    // 搜索接口顺带回的「相关标签」（带译名）。手表端的「相关标签 / 选标签」直接吃这份数据，
+    // 不再额外打一次自动补全接口 —— 搜索能成，这行就一定能有内容。
+    val related_tags: List<RelatedTag> = listOf(),
 ) : Serializable, KListShow<Illust> {
     override val displayList: List<Illust> get() = illusts
     override val nextPageUrl: String? get() = next_url
+}
+
+/** `related_tags` 的一项：字段名跟回包保持一致（`tag` 而不是 `name`）。 */
+data class RelatedTag(
+    val tag: String? = null,
+    val translated_name: String? = null,
+) : Serializable {
+    /** 真正能拿去搜索的词：优先原标签，没有就退回译名。 */
+    val searchWord: String get() = tag?.trim().orEmpty().ifEmpty { translated_name?.trim().orEmpty() }
 }
 
 data class HomeIllustResponse(

@@ -3,11 +3,13 @@ package ceui.pixiv.wearos.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.wear.compose.foundation.lazy.ScalingLazyListState
 import ceui.loxia.User
+import ceui.pixiv.api.model.RelatedTag
 
 /**
  * 列表滚动位置记忆。
@@ -69,6 +71,17 @@ class SearchSession {
 
     /** 上一个真正提交搜索的词：输入框内容与它一致时不再弹「相关标签」。 */
     var submitted by mutableStateOf("")
+
+    /** 最近一次搜索接口回的相关标签（搜索页直接展示，点一下换个标签再搜）。 */
+    var relatedTags by mutableStateOf<List<RelatedTag>>(emptyList())
+
+    /**
+     * 「选标签」页选好的词，回搜索页时由 [SearchScreen] 追加进输入框并清空。
+     *
+     * <p>用 SnapshotStateList 而不是回调：选标签页是压在搜索页上面的一层路由，
+     * 它直接往会话里丢结果，搜索页重新组合时就看到了，不用在路由里传函数。
+     */
+    val pickedTags = mutableStateListOf<String>()
 }
 
 /** 关注画师列表会话（`offset` 翻页，数据自己存着）。 */
