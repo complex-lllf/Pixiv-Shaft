@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -289,6 +290,9 @@ fun WatchTextField(
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // 按 Gboard 上的「搜索」后必须把焦点清掉，否则键盘不会收起（用户实测的 bug）。
+    val focusManager = LocalFocusManager.current
+
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -306,7 +310,16 @@ fun WatchTextField(
             ),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
+            keyboardActions = KeyboardActions(
+                onSearch = {
+                    focusManager.clearFocus(force = true)
+                    onSubmit()
+                },
+                onDone = {
+                    focusManager.clearFocus(force = true)
+                    onSubmit()
+                },
+            ),
             decorationBox = { innerTextField ->
                 Box(contentAlignment = Alignment.CenterStart) {
                     if (value.isEmpty()) {

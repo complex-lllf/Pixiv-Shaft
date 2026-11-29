@@ -64,7 +64,10 @@ fun SearchScreen(
     // 输入词 / 范围 / 排序都存在会话里：进详情再返回，输入框和结果都还在。
     var history by remember { mutableStateOf(WatchPrefs.searchHistory()) }
 
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val submit: () -> Unit = {
+        // 提交后主动清焦点：Gboard 才会收起，不然搜完了键盘还压在上面。
+        focusManager.clearFocus(force = true)
         val word = session.keyword.trim()
         if (word.isNotEmpty() && !feed.loading) {
             WatchPrefs.rememberSearch(word)
