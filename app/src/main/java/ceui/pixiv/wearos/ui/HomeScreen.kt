@@ -248,6 +248,13 @@ fun HomeScreen(
                 ScalingLazyColumn(
                     state = listState,
                     autoCentering = null,
+                    // 关键：把 Wear 自带的 overscroll 效果关掉。
+                    // ScalesLazyColumn 内部会挂一个 overscrollEffect
+                    // 它本身就是一个 nestedScroll 节点，并且是**内层**的 —— 到顶继续下拉时它先把这段位移
+                    // 吃掉（拉伸/回弹动画），外层 Box 的 onPreScroll 拿到的 available.y 就是 0，
+                    // 于是「在顶部 + 往下拉」这个分支永远进不去：下拉刷新怎么改都没反应。
+                    // 关掉后原始位移才会一路传到外层，手势才能真正被识别。
+                    overscrollEffect = null,
                     contentPadding = watchContentPadding(padding, extraTop = 96.dp),
                 ) {
                     if (state.source == FeedSource.RANK) {
