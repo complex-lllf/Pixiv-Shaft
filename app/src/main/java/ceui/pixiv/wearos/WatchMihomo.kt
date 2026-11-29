@@ -133,6 +133,17 @@ object WatchMihomo {
             val port = applyConfigText(context, raw, file.name)
             WatchPrefs.mihomoConfigSource = file.name
             WatchDiag.log("port ready: " + port)
+            // 关键：在这里就把图片/接口 client 重建掉。
+            //
+            // 不能指望调用方（设置页那个 coroutine）来重建：实测它可能在「内核已 spawn、
+            // 端口还没起来」的瞬间就被别的地方抢先建了 client（探测到 listening=false → 走直连），
+            // 之后再也没重建过 —— 表现就是「内核在跑，但一条连接都不进来」。
+            // 这里已经确认端口可连，重建出来的 client 一定带代理。
+            runCatching {
+                ceui.lisa.activities.Shaft.resetImageClient()
+                ceui.pixiv.api.Client.reset()
+                WatchDiag.log("clients rebuilt in start()")
+            }.onFailure { WatchDiag.log("client rebuild failed: " + it.message) }
             port
         }
     }
