@@ -35,3 +35,5 @@ app/src/main/jniLibs/
 # 本地 CI 监控脚本的临时产物
 .watch/
 
+# mihomo geodata（CI 构建时下载，不入库）
+app/src/main/assets/mihomo/

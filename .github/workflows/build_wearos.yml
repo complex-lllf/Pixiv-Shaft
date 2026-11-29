@@ -124,6 +124,17 @@ jobs:
           fi
           ls -l app/src/main/jniLibs/*/libmihomo.so
 
+      - name: Bundle mihomo geodata
+        if: github.ref_name == 'wearos-mod-mihomo'
+        run: |
+          set -euo pipefail
+          # 内核在 -d 目录里找不到地理库时会联网下载，此时还没有代理通路，启动会卡住。
+          # 随包带上 geoip.metadb + geosite.dat（约 13MB），首次启动由 App 复制到工作目录。
+          base="https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest"
+          mkdir -p app/src/main/assets/mihomo
+          curl -fL --retry 3 --retry-delay 2 -o app/src/main/assets/mihomo/geoip.metadb "${base}/geoip.metadb"
+          curl -fL --retry 3 --retry-delay 2 -o app/src/main/assets/mihomo/geosite.dat "${base}/geosite.dat"
+          ls -l app/src/main/assets/mihomo/
       - name: Assemble release
         env:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
