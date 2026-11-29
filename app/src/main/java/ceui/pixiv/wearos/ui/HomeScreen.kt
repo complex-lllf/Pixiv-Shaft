@@ -191,7 +191,7 @@ fun HomeScreen(
                 return Offset.Zero
             }
 
-            override fun onPreFling(available: Velocity): Velocity {
+            override suspend fun onPreFling(available: Velocity): Velocity {
                 // 手势结束还没拉到阈值：清掉半截位移，避免下次轻扫就触发。
                 pullDistance = 0f
                 return Velocity.Zero
