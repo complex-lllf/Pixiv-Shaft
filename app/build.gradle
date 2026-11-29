@@ -94,7 +94,7 @@ android {
         // Wear OS 分支自己的构建号：每发一次包 +1，versionCode 与 versionName 都从它派生，
         // 保证「设置里看到的版本」和「release 的 tag」对得上（之前一直停在 wear1，装哪版都分不清）。
         // 两个分支共用同一套号，方便互相覆盖安装。
-        def wearBuild = 11
+        def wearBuild = 12
         versionCode 43800 + wearBuild
         versionName "4.9.11-wear" + wearBuild
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
