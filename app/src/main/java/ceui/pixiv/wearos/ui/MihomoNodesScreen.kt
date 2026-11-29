@@ -85,6 +85,35 @@ fun MihomoNodesScreen(onBack: () -> Unit) {
                     )
                 }
 
+                if (MihomoNodes.groups.size > 1) {
+                    item {
+                        // 策略组切换：订阅里通常有 Proxy(select) 和 Auto(url-test) 之类几个组，
+                        // 这里选「要编辑哪个组」，规则实际命中哪个组由 YAML 的 rules 决定。
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            MihomoNodes.groups.forEach { group ->
+                                CompactButton(
+                                    onClick = {
+                                        scope.launch {
+                                            syncing = true
+                                            val ok = MihomoNodes.switchGroup(group)
+                                            syncing = false
+                                            if (!ok) {
+                                                WatchToastBus.show("切换策略组失败")
+                                            }
+                                        }
+                                    },
+                                    colors = selectedButtonColors(group == MihomoNodes.activeGroup),
+                                    label = { Text(group, maxLines = 1) },
+                                )
+                            }
+                        }
+                    }
+                }
+
                 item {
                     Text(
                         text = "当前：" + MihomoNodes.selectedProxy.ifEmpty { "未知" },

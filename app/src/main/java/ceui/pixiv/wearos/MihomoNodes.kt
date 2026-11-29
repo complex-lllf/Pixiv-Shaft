@@ -39,6 +39,10 @@ object MihomoNodes {
     var availableNodes: List<String> by mutableStateOf(emptyList())
         private set
 
+    /** 订阅里所有可切换的组（`Proxy` / `Auto` 之类），顺序按 YAML。 */
+    var groups: List<String> by mutableStateOf(emptyList())
+        private set
+
     /** 组里当前生效的节点。 */
     var selectedProxy: String by mutableStateOf("")
         private set
@@ -84,7 +88,10 @@ object MihomoNodes {
      * @param restoreSaved 是否把上次手动选的节点恢复回来（内核刚启动时用 true）
      * @return 是否成功拿到策略组
      */
-    suspend fun sync(restoreSaved: Boolean = false): Boolean = withContext(Dispatchers.IO) {
+    suspend fun sync(
+        restoreSaved: Boolean = false,
+        groupOverride: String? = null,
+    ): Boolean = withContext(Dispatchers.IO) {
         runCatching {
             val body = client.newCall(Request.Builder().url(baseUrl() + "/proxies").authorized().build())
                 .execute()
@@ -95,7 +102,35 @@ object MihomoNodes {
                     response.body?.string().orEmpty()
                 }
             val root = JSONObject(body).optJSONObject("proxies") ?: return@runCatching false
-            val group = pickGroup(root) ?: return@runCatching false
+
+            // 收集可切换的组：优先用 YAML 里定义的顺序，其余 Selector 组排在后面。
+            val ordered = buildList {
+                WatchPrefs.mihomoGroups.split('\n').forEach { name ->
+                    if (name.isNotBlank() && root.optJSONObject(name)?.optJSONArray("all") != null) {
+                        add(name)
+                    }
+                }
+                val keys = root.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    if (key in this) {
+                        continue
+                    }
+                    val obj = root.optJSONObject(key) ?: continue
+                    if (obj.optString("type") == "Selector" && obj.optJSONArray("all") != null) {
+                        add(key)
+                    }
+                }
+            }
+            groups = ordered
+
+            val lastGroup = WatchPrefs.mihomoLastGroup
+            val group = when {
+                groupOverride != null && root.optJSONObject(groupOverride) != null -> groupOverride
+                lastGroup.isNotEmpty() && root.optJSONObject(lastGroup)?.optJSONArray("all") != null -> lastGroup
+                else -> pickGroup(root)
+            } ?: return@runCatching false
+            WatchPrefs.mihomoLastGroup = group
             val groupObj = root.optJSONObject(group) ?: return@runCatching false
             val all = groupObj.optJSONArray("all") ?: return@runCatching false
 
@@ -155,6 +190,15 @@ object MihomoNodes {
             }
         }
         return null
+    }
+
+    /** 切换当前操作的策略组（只影响这一页显示/改哪个组，不改变规则分流）。 */
+    suspend fun switchGroup(name: String): Boolean {
+        if (name.isBlank() || name == activeGroup) {
+            return true
+        }
+        nodeDelays.clear()
+        return sync(restoreSaved = true, groupOverride = name)
     }
 
     /** 手动切节点，并落盘（下次启动内核自动恢复）。 */
@@ -218,6 +262,7 @@ object MihomoNodes {
 
     /** 内核换了配置/停了内核，状态一并丢掉。 */
     fun reset() {
+        groups = emptyList()
         availableNodes = emptyList()
         selectedProxy = ""
         nodeDelays.clear()
