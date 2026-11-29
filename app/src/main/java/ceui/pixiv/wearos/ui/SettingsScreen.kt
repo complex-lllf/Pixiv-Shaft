@@ -1,8 +1,6 @@
 package ceui.pixiv.wearos.ui
 
 import android.content.Context
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -52,6 +50,7 @@ import kotlinx.coroutines.withContext
 fun SettingsScreen(
     onReLogin: () -> Unit,
     onOpenNodes: () -> Unit,
+    onOpenFilePicker: () -> Unit,
     onBack: () -> Unit,
 ) {
     val listState = rememberScalingLazyListState()
@@ -63,30 +62,13 @@ fun SettingsScreen(
     var proxyEnabled by remember { mutableStateOf(WatchPrefs.localProxyEnabled) }
     var mihomoRunning by remember { mutableStateOf(WatchMihomo.isRunning()) }
     var hasConfig by remember { mutableStateOf(WatchMihomo.hasConfig(context)) }
+    var configName by remember { mutableStateOf(WatchPrefs.mihomoConfigSource) }
 
     // 内核在跑就把节点列表拉一次（并恢复上次手动选的节点），设置页才好显示当前节点名。
-    LaunchedEffect(mihomoRunning) {
+    LaunchedEffect(mihomoRunning, configName) {
+        hasConfig = WatchMihomo.hasConfig(context)
         if (mihomoRunning) {
             MihomoNodes.sync(restoreSaved = true)
-        }
-    }
-
-    // 只走系统文件选择器，不给粘贴框：手表上贴一大段 YAML 不现实。
-    val yamlPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                WatchMihomo.importConfig(context, uri)
-                    .onSuccess { port ->
-                        hasConfig = true
-                        MihomoNodes.reset()
-                        WatchToastBus.show("YAML 已导入，端口 $port")
-                    }
-                    .onFailure { error ->
-                        WatchToastBus.show("导入失败：" + (error.message ?: "未知错误"))
-                    }
-            }
         }
     }
 
@@ -134,13 +116,20 @@ fun SettingsScreen(
                     )
                 }
                 item {
+                    // 手表上没有 DocumentsUI，系统文件选择器点了没反应，只能走 App 内置的文件浏览。
                     CompactButton(
-                        onClick = {
-                            yamlPicker.launch(arrayOf("*/*"))
-                        },
+                        onClick = onOpenFilePicker,
                         modifier = Modifier.fillMaxWidth(),
                         label = {
-                            Text(if (hasConfig) "重新选择 YAML" else "选择 YAML 配置")
+                            Text(
+                                text = when {
+                                    configName.isNotEmpty() -> "配置：" + configName + "（点击更换）"
+                                    hasConfig -> "重新选择 YAML"
+                                    else -> "浏览文件选择 YAML"
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         },
                     )
                 }

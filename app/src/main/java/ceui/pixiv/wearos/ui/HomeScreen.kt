@@ -121,13 +121,10 @@ fun HomeScreen(
     //
     // 这里**不能**用 `centerItemIndex`：`autoCentering = null` 时它表示视口中心那一项，
     // 列表滚到最顶时它常常是 1 / 2 而不是 0，条件永远不成立 —— 上一版下拉刷新完全没反应就是
-    // 这个原因。改成看「第一个可见项是不是 index 0，且它的偏移没被推出去」。
+    // 这个原因。`canScrollBackward` 由内层 LazyListState 直接给出，是官方语义上的「还能往上滚吗」，
+    // 到顶时必定为 false。
     val isAtTop by remember(listState) {
-        derivedStateOf {
-            val info = listState.layoutInfo
-            val first = info.visibleItemsInfo.firstOrNull() ?: return@derivedStateOf true
-            first.index == 0 && first.offset >= info.viewportStartOffset - 1
-        }
+        derivedStateOf { !listState.canScrollBackward }
     }
 
     LaunchedEffect(isAtTop) {
@@ -152,6 +149,17 @@ fun HomeScreen(
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 val dy = available.y
+                if (dy != 0f) {
+                    // 下拉刷新排障用：logcat -s WatchPull 能看到每一帧的位移与顶部判定。
+                    val info = listState.layoutInfo
+                    val first = info.visibleItemsInfo.firstOrNull()
+                    android.util.Log.i(
+                        "WatchPull",
+                        "dy=$dy atTop=$isAtTop first=${first?.index}@${first?.offset} " +
+                            "vpStart=${info.viewportStartOffset} canBack=${listState.canScrollBackward} " +
+                            "pull=$pullDistance src=$source",
+                    )
+                }
                 if (dy < 0f) {
                     // 手指往上滑：顶栏收起
                     scrollAccum = if (scrollAccum < 0f) scrollAccum + dy else dy
@@ -183,6 +191,7 @@ fun HomeScreen(
                     if (pullDistance >= pullThresholdPx) {
                         pullDistance = 0f
                         pullRefreshing = true
+                        android.util.Log.i("WatchPull", "TRIGGER refresh at threshold")
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         currentRefresh()
                     }
