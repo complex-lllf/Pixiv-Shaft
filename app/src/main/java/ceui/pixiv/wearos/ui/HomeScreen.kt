@@ -151,8 +151,28 @@ fun HomeScreen(
     // 这个 nestedScroll 只负责顶栏的收起 / 呼出。
     val nestedScrollConnection = remember(hideThresholdPx, showThresholdPx) {
         object : NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                if (available.y != 0f || consumed.y != 0f) {
+                    android.util.Log.i(
+                        "WatchPull3",
+                        "post consumed=${consumed.y} avail=${available.y} canBack=${listState.canScrollBackward}",
+                    )
+                }
+                return Offset.Zero
+            }
+
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 val dy = available.y
+                if (dy != 0f) {
+                    android.util.Log.i(
+                        "WatchPull3",
+                        "pre dy=$dy canBack=${listState.canScrollBackward} src=$source",
+                    )
+                }
                 if (dy < 0f) {
                     // 手指往上滑：顶栏收起
                     scrollAccum = if (scrollAccum < 0f) scrollAccum + dy else dy
