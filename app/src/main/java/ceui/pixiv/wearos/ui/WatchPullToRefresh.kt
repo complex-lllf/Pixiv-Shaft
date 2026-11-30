@@ -52,7 +52,7 @@ fun rememberPullToRefreshModifier(
         Modifier.pointerInput(listState, thresholdPx) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                android.util.Log.i("WatchPull2", "DOWN at ${down.position}")
+                val startedAtTop = !listState.canScrollBackward
                 var pointerId: PointerId = down.id
                 var lastY = down.position.y
                 var accum = 0f
@@ -87,7 +87,7 @@ fun rememberPullToRefreshModifier(
                             "WatchPull2",
                             "move dy=$dy accum=$accum canBack=${listState.canScrollBackward} refreshing=$refreshing",
                         )
-                        if (!listState.canScrollBackward && dy > 0f) {
+                        if (startedAtTop && !listState.canScrollBackward && dy > 0f) {
                             // 到顶还继续往下拉：加一点阻尼，手感不至于一拉就满
                             accum = (accum + dy * 0.65f).coerceIn(0f, thresholdPx * 1.25f)
                             val progress = (accum / thresholdPx).coerceIn(0f, 1f)
