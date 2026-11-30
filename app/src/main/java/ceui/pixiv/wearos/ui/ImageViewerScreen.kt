@@ -7,21 +7,25 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.rememberScrollableState
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
@@ -29,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,8 +41,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -52,6 +56,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.wear.compose.foundation.rememberActiveFocusRequester
+import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
+import androidx.wear.compose.foundation.rotary.rotaryScrollable
 import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.CompactButton
@@ -65,16 +72,9 @@ import ceui.pixiv.wearos.WatchDownloader
 import ceui.pixiv.wearos.WatchPrefs
 import kotlin.math.abs
 import kotlin.math.hypot
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/**
- * 纯黑全屏看图器：
- * - 顶部纯数字页码 + 底部对称 HD 原图/下载/关闭；
- * - 三星浏览器式四角斜向内划查看圆屏裁切角；
- * - 超长图（竖向条漫）自动铺满宽度从顶部起读，上下单指滑看、左右滑动仍可切页；
- * - 超宽图自动铺满高度，支持左右单指滑看全景；
- * - 双击定点放大 & 表冠翻页/缩放切换。
- */
 @Composable
 fun ImageViewerScreen(
     illust: Illust,
@@ -90,16 +90,50 @@ fun ImageViewerScreen(
     val scope = rememberCoroutineScope()
     val haptic = rememberRefreshHaptic()
     val pagerState = rememberPagerState(pageCount = { count })
-    val focusRequester = remember { FocusRequester() }
+    val focusRequester = rememberActiveFocusRequester()
 
     var pagerScrollEnabled by remember { mutableStateOf(true) }
+    var isCurrentZoomed by remember { mutableStateOf(false) }
+    var resetSignal by remember { mutableIntStateOf(0) }
     var showChrome by remember { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
     var rotaryAccum by remember { mutableFloatStateOf(0f) }
     var externalScaleDelta by remember { mutableFloatStateOf(0f) }
     val crownZoomMode = remember { WatchPrefs.viewerCrownZoom }
 
+    val handleCrownDelta: (Float) -> Unit = { delta ->
+        if (crownZoomMode) {
+            externalScaleDelta += delta
+        } else {
+            rotaryAccum += delta
+            val threshold = 56f
+            if (rotaryAccum >= threshold) {
+                rotaryAccum = 0f
+                if (pagerState.currentPage < count - 1) {
+                    haptic()
+                    scope.launch {
+                        pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                    }
+                }
+            } else if (rotaryAccum <= -threshold) {
+                rotaryAccum = 0f
+                if (pagerState.currentPage > 0) {
+                    haptic()
+                    scope.launch {
+                        pagerState.animateScrollToPage(pagerState.currentPage - 1)
+                    }
+                }
+            }
+        }
+    }
+
+    val rotaryProxyScrollState = rememberScrollableState { delta ->
+        handleCrownDelta(-delta)
+        delta
+    }
+
     LaunchedEffect(Unit) {
+        delay(80)
         runCatching { focusRequester.requestFocus() }
     }
 
@@ -111,33 +145,12 @@ fun ImageViewerScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black)
-                .focusRequester(focusRequester)
-                .focusable()
+                .rotaryScrollable(
+                    behavior = RotaryScrollableDefaults.behavior(scrollableState = rotaryProxyScrollState),
+                    focusRequester = focusRequester,
+                )
                 .onRotaryScrollEvent { event ->
-                    val delta = event.verticalScrollPixels
-                    if (crownZoomMode) {
-                        externalScaleDelta += delta
-                    } else {
-                        rotaryAccum += delta
-                        val threshold = 48f
-                        if (rotaryAccum >= threshold) {
-                            rotaryAccum = 0f
-                            if (pagerState.currentPage < count - 1) {
-                                haptic()
-                                scope.launch {
-                                    pagerState.animateScrollToPage(pagerState.currentPage + 1)
-                                }
-                            }
-                        } else if (rotaryAccum <= -threshold) {
-                            rotaryAccum = 0f
-                            if (pagerState.currentPage > 0) {
-                                haptic()
-                                scope.launch {
-                                    pagerState.animateScrollToPage(pagerState.currentPage - 1)
-                                }
-                            }
-                        }
-                    }
+                    handleCrownDelta(event.verticalScrollPixels)
                     true
                 },
         ) {
@@ -156,6 +169,7 @@ fun ImageViewerScreen(
                     model = model,
                     targetSize = if (useHd) 2048 else 1024,
                     isActivePage = index == currentPage,
+                    resetSignal = if (index == currentPage) resetSignal else 0,
                     externalScaleDelta = if (index == currentPage) externalScaleDelta else 0f,
                     onConsumeScaleDelta = { externalScaleDelta = 0f },
                     onCornerSnapHaptic = haptic,
@@ -164,34 +178,78 @@ fun ImageViewerScreen(
                             pagerScrollEnabled = allowed
                         }
                     },
+                    onZoomedStateChanged = { zoomed ->
+                        if (index == currentPage) {
+                            isCurrentZoomed = zoomed
+                        }
+                    },
                     onSingleTap = { showChrome = !showChrome },
                 )
             }
 
-            // 顶部弧形区：纯数字页码
             AnimatedVisibility(
-                visible = showChrome && count > 1,
+                visible = (showChrome && count > 1) || isCurrentZoomed,
                 enter = fadeIn(),
                 exit = fadeOut(),
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = 14.dp),
+                    .padding(top = 12.dp),
             ) {
-                Text(
-                    text = "${currentPage + 1} / $count",
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        shadow = Shadow(
-                            color = Color.Black.copy(alpha = 0.85f),
-                            offset = Offset(0f, 1f),
-                            blurRadius = 4f,
-                        ),
-                    ),
-                    color = Color.White.copy(alpha = 0.92f),
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (showChrome && count > 1) {
+                        Text(
+                            text = "${currentPage + 1} / $count",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                shadow = Shadow(
+                                    color = Color.Black.copy(alpha = 0.85f),
+                                    offset = Offset(0f, 1f),
+                                    blurRadius = 4f,
+                                ),
+                            ),
+                            color = Color.White.copy(alpha = 0.92f),
+                        )
+                    }
+                    if (isCurrentZoomed) {
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(Color.Black.copy(alpha = 0.62f))
+                                .clickable {
+                                    haptic()
+                                    resetSignal++
+                                }
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "1x",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (!showChrome) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            showChrome = true
+                        },
                 )
             }
 
-            // 底部弧形区：对称放置 HD 原图切换 / 下载 / 关闭按钮
             AnimatedVisibility(
                 visible = showChrome,
                 enter = fadeIn(),
@@ -210,7 +268,8 @@ fun ImageViewerScreen(
                         onClick = {
                             val next = !isCurrentHd
                             hdEnabledPages[currentPage] = next
-                            WatchToastBus.show(if (next) "正在加载原图 (HD)" else "已切回标准画质")
+                            resetSignal++
+                            WatchToastBus.show(if (next) "加载原图 (HD) 并复位" else "切回标准画质并复位")
                         },
                         colors = if (isCurrentHd) {
                             ButtonDefaults.buttonColors()
@@ -274,8 +333,8 @@ private enum class CornerFocus {
 
 private enum class LongImageMode {
     NORMAL,
-    TALL_STRIP, // 竖向超长图（条漫）：默认铺满宽度并置顶，上下单指滑看，左右滑切页
-    WIDE_PANO,  // 横向超宽图：默认铺满高度并置左，支持左右单指滑看全景
+    TALL_STRIP,
+    WIDE_PANO,
 }
 
 @Composable
@@ -283,10 +342,12 @@ private fun ZoomablePage(
     model: Any?,
     targetSize: Int,
     isActivePage: Boolean,
+    resetSignal: Int,
     externalScaleDelta: Float,
     onConsumeScaleDelta: () -> Unit,
     onCornerSnapHaptic: () -> Unit,
     onPagerScrollAllowedChanged: (Boolean) -> Unit,
+    onZoomedStateChanged: (Boolean) -> Unit,
     onSingleTap: () -> Unit,
 ) {
     var targetScale by remember { mutableFloatStateOf(1f) }
@@ -310,7 +371,6 @@ private fun ZoomablePage(
         }
     }
 
-    // 计算初始适配倍率与起点偏移：长图自动铺满宽度从顶部起读，宽图自动铺满高度从左侧起读
     fun computeInitialFit(): Pair<Float, Offset> {
         if (imageSize.width <= 0 || imageSize.height <= 0 || boxSize.width <= 0 || boxSize.height <= 0) {
             return 1f to Offset.Zero
@@ -327,12 +387,12 @@ private fun ZoomablePage(
             LongImageMode.TALL_STRIP -> {
                 val s = (bw / renderedW).coerceIn(1.2f, 3.6f)
                 val maxY = ((renderedH * s) - bh).coerceAtLeast(0f) / 2f
-                s to Offset(0f, maxY) // 从长图最顶部开始阅读
+                s to Offset(0f, maxY)
             }
             LongImageMode.WIDE_PANO -> {
                 val s = (bh / renderedH).coerceIn(1.2f, 3.6f)
                 val maxX = ((renderedW * s) - bw).coerceAtLeast(0f) / 2f
-                s to Offset(maxX, 0f) // 从全景图最左侧开始阅读
+                s to Offset(maxX, 0f)
             }
             LongImageMode.NORMAL -> 1f to Offset.Zero
         }
@@ -347,9 +407,16 @@ private fun ZoomablePage(
         }
     }
 
-    // 决定是否允许外层 HorizontalPager 左右翻页：
-    // 1. 普通图未放大（1.0x）时允许左右翻页；
-    // 2. 竖向长图（TALL_STRIP）在默认铺宽浏览态下，上下滑动看长图，左右滑动依然放行给 Pager 切页！
+    LaunchedEffect(resetSignal) {
+        if (resetSignal > 0) {
+            animateSnap = true
+            activeCorner = CornerFocus.NONE
+            val (initS, initOff) = computeInitialFit()
+            targetScale = initS
+            targetOffset = initOff
+        }
+    }
+
     LaunchedEffect(isActivePage, targetScale, longMode) {
         if (isActivePage) {
             val (baseS, _) = computeInitialFit()
@@ -359,6 +426,7 @@ private fun ZoomablePage(
                 LongImageMode.WIDE_PANO -> targetScale <= 1.02f
             }
             onPagerScrollAllowedChanged(canPage)
+            onZoomedStateChanged(targetScale > baseS + 0.08f || activeCorner != CornerFocus.NONE)
         }
     }
 
@@ -380,7 +448,7 @@ private fun ZoomablePage(
         if (externalScaleDelta != 0f) {
             animateSnap = false
             activeCorner = CornerFocus.NONE
-            val next = (targetScale + externalScaleDelta * 0.004f).coerceIn(1f, 4.5f)
+            val next = (targetScale + externalScaleDelta * 0.0045f).coerceIn(1f, 4.5f)
             targetScale = next
             targetOffset = if (next <= 1.001f) Offset.Zero else clampOffset(targetOffset, next, boxSize, imageSize)
             onConsumeScaleDelta()
@@ -391,7 +459,6 @@ private fun ZoomablePage(
         modifier = Modifier
             .fillMaxSize()
             .onSizeChanged { boxSize = it }
-            // 1. 三星浏览器式四角边缘斜向内划手势
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -408,7 +475,7 @@ private fun ZoomablePage(
                     val inOuterRing = distFromCenter >= radius * 0.68f
                     val dxRatio = abs(startX - cx) / radius
                     val dyRatio = abs(startY - cy) / radius
-                    val inCornerQuadrant = inOuterRing && dxRatio > 0.34f && dyRatio > 0.34f
+                    val inCornerQuadrant = inOuterRing && dxRatio > 0.46f && dyRatio > 0.46f
 
                     if (inCornerQuadrant) {
                         val candidateCorner = when {
@@ -454,14 +521,21 @@ private fun ZoomablePage(
                     }
                 }
             }
-            // 2. 双指捏合缩放 & 单指智能拖拽（竖向长图在铺宽态下只吃纵向拖拽，把横向拖拽留给 Pager 翻页！）
             .pointerInput(longMode, imageSize) {
+                val slop = viewConfiguration.touchSlop
                 awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    var totalDx = 0f
+                    var totalDy = 0f
+                    var isDragging = false
+
                     while (true) {
                         val event = awaitPointerEvent()
                         val pressed = event.changes.count { it.pressed }
                         if (pressed == 0) break
+
                         if (pressed >= 2) {
+                            isDragging = true
                             animateSnap = false
                             activeCorner = CornerFocus.NONE
                             val next = (targetScale * event.calculateZoom()).coerceIn(1f, 4.5f)
@@ -471,56 +545,57 @@ private fun ZoomablePage(
                         } else if (targetScale > 1.001f) {
                             val change = event.changes.first()
                             val delta = change.positionChange()
-                            val (baseS, _) = computeInitialFit()
-                            val isTallDefaultFit = longMode == LongImageMode.TALL_STRIP && abs(targetScale - baseS) <= 0.05f
+                            totalDx += delta.x
+                            totalDy += delta.y
 
-                            if (isTallDefaultFit) {
-                                // 竖向长图默认铺宽态：纵向大于横向时自己消费上下滑动看长图；横向大于纵向时放行给外层左右翻页
-                                if (abs(delta.y) >= abs(delta.x)) {
+                            if (!isDragging && hypot(totalDx, totalDy) > slop) {
+                                isDragging = true
+                            }
+
+                            if (isDragging) {
+                                val (baseS, _) = computeInitialFit()
+                                val isTallDefaultFit = longMode == LongImageMode.TALL_STRIP && abs(targetScale - baseS) <= 0.05f
+
+                                if (isTallDefaultFit) {
+                                    if (abs(delta.y) >= abs(delta.x)) {
+                                        animateSnap = false
+                                        targetOffset = clampOffset(
+                                            targetOffset + Offset(0f, delta.y),
+                                            targetScale,
+                                            boxSize,
+                                            imageSize,
+                                        )
+                                        change.consume()
+                                    }
+                                } else {
                                     animateSnap = false
                                     targetOffset = clampOffset(
-                                        targetOffset + Offset(0f, delta.y),
+                                        targetOffset + delta,
                                         targetScale,
                                         boxSize,
                                         imageSize,
                                     )
                                     change.consume()
                                 }
-                            } else {
-                                animateSnap = false
-                                targetOffset = clampOffset(
-                                    targetOffset + delta,
-                                    targetScale,
-                                    boxSize,
-                                    imageSize,
-                                )
-                                change.consume()
                             }
                         }
                     }
                 }
             }
-            // 3. 单击显隐栏位 & 双击定点放大 / 恢复初始适配态
             .pointerInput(longMode, imageSize) {
                 detectTapGestures(
                     onTap = { onSingleTap() },
-                    onDoubleTap = { tapOffset ->
+                    onDoubleTap = {
                         animateSnap = true
                         activeCorner = CornerFocus.NONE
                         val (baseS, baseOff) = computeInitialFit()
-                        if (targetScale > baseS + 0.25f) {
+                        if (targetScale > baseS + 0.2f) {
                             targetScale = baseS
                             targetOffset = baseOff
                         } else {
-                            val nextScale = maxOf(2.4f, baseS * 1.8f).coerceAtMost(4.5f)
-                            val cx = boxSize.width / 2f
-                            val cy = boxSize.height / 2f
-                            val rawOffset = Offset(
-                                x = targetOffset.x + (cx - tapOffset.x) * (nextScale / targetScale - 1f),
-                                y = targetOffset.y + (cy - tapOffset.y) * (nextScale / targetScale - 1f),
-                            )
+                            val nextScale = maxOf(2.2f, baseS * 1.75f).coerceAtMost(4.5f)
                             targetScale = nextScale
-                            targetOffset = clampOffset(rawOffset, nextScale, boxSize, imageSize)
+                            targetOffset = Offset.Zero
                         }
                     },
                 )
