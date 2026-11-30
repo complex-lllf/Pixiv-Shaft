@@ -42,3 +42,9 @@ The full GPL v2 license text is available in [LICENSE](./LICENSE).
 - Upstream source/data: https://github.com/MetaCubeX/meta-rules-dat
 - License text: https://github.com/MetaCubeX/meta-rules-dat/blob/master/LICENSE
 - Shipped as: `Country.mmdb`, `geosite.dat` in assets, copied to the app's private dir on first run.
+---
+
+### mihomo (MetaCubeX/mihomo)
+- **License**: GNU General Public License v3.0 (GPL-3.0)
+- **Source Code**: https://github.com/MetaCubeX/mihomo
+- **Usage**: Bundled as an unmodified standalone executable (`libmihomo.so`) and invoked as a separate child process communicating strictly over local loopback sockets (`127.0.0.1`), aggregated alongside the main application without linking.
