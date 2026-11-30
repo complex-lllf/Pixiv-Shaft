@@ -34,7 +34,6 @@ import ceui.pixiv.wearos.ui.SearchScreen
 import ceui.pixiv.wearos.ui.SearchSession
 import ceui.pixiv.wearos.ui.SeriesScreen
 import ceui.pixiv.wearos.ui.SettingsScreen
-import ceui.pixiv.wearos.ui.TagPickerScreen
 import ceui.pixiv.wearos.ui.UserListSession
 import ceui.pixiv.wearos.ui.WatchAppTheme
 import ceui.pixiv.wearos.ui.WatchToastBus
@@ -65,8 +64,6 @@ sealed interface WatchRoute {
         val word: String = "",
         val session: SearchSession = SearchSession(),
     ) : WatchRoute
-    /** 选标签页：压在搜索页上面，挑完把词写回同一个 [SearchSession]。 */
-    data class TagPicker(val session: SearchSession) : WatchRoute
     data class Detail(val illust: Illust) : WatchRoute
     data class Viewer(val illust: Illust) : WatchRoute
     data object Profile : WatchRoute
@@ -137,12 +134,6 @@ private fun WatchApp() {
                         initialWord = route.word,
                         session = route.session,
                         onOpenDetail = { illust -> push(WatchRoute.Detail(illust)) },
-                        onOpenTagPicker = { push(WatchRoute.TagPicker(route.session)) },
-                        onBack = pop,
-                    )
-
-                    is WatchRoute.TagPicker -> TagPickerScreen(
-                        session = route.session,
                         onBack = pop,
                     )
 
