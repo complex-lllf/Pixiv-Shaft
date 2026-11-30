@@ -136,6 +136,36 @@ object WatchMihomo {
         }
     }
 
+    /** 从订阅链接拉取 YAML 配置并落盘。 */
+    suspend fun importFromUrl(context: Context, url: String): Result<Int> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanUrl = url.trim()
+            require(cleanUrl.startsWith("http://") || cleanUrl.startsWith("https://")) {
+                "订阅链接需以 http:// 或 https:// 开头"
+            }
+            val client = okhttp3.OkHttpClient.Builder()
+                .connectTimeout(12, java.util.concurrent.TimeUnit.SECONDS)
+                .readTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+                .followRedirects(true)
+                .build()
+            val req = okhttp3.Request.Builder()
+                .url(cleanUrl)
+                .header("User-Agent", "ClashMeta/1.18.0 mihomo")
+                .build()
+            val raw = client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    error("HTTP " + resp.code)
+                }
+                resp.body?.string().orEmpty()
+            }
+            val port = applyConfigText(context, raw, "订阅配置")
+            val hostLabel = runCatching { java.net.URI(cleanUrl).host.orEmpty() }.getOrDefault("")
+            WatchPrefs.mihomoSubUrl = cleanUrl
+            WatchPrefs.mihomoConfigSource = if (hostLabel.isNotEmpty()) "订阅($hostLabel)" else "在线订阅"
+            port
+        }
+    }
+
     /**
      * 解析 + 补全 + 落盘，返回内核实际使用的 HTTP 端口。
      */

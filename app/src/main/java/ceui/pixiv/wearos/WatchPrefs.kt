@@ -19,6 +19,8 @@ object WatchPrefs {
     private const val KEY_PROXY_ADDRESS = "watch_local_proxy_address"
     private const val KEY_MIHOMO_SELECTED_NODE = "watch_mihomo_selected_node"
     private const val KEY_MIHOMO_CONFIG_SOURCE = "watch_mihomo_config_source"
+    private const val KEY_MIHOMO_SUB_URL = "watch_mihomo_sub_url"
+    private const val KEY_VIEWER_CROWN_ZOOM = "watch_viewer_crown_zoom"
     private const val MAX_HISTORY = 8
 
     private val store: MMKV get() = MMKV.defaultMMKV()
@@ -94,6 +96,20 @@ object WatchPrefs {
         get() = runCatching { store.decodeString(KEY_MIHOMO_CONFIG_SOURCE, "") }.getOrNull().orEmpty()
         set(value) {
             runCatching { store.encode(KEY_MIHOMO_CONFIG_SOURCE, value.trim()) }
+        }
+
+    /** mihomo 订阅链接（保存后支持在设置页一键更新订阅）。 */
+    var mihomoSubUrl: String
+        get() = runCatching { store.decodeString(KEY_MIHOMO_SUB_URL, "") }.getOrNull().orEmpty()
+        set(value) {
+            runCatching { store.encode(KEY_MIHOMO_SUB_URL, value.trim()) }
+        }
+
+    /** 看图器旋转表冠行为：false = 翻页（默认），true = 缩放。 */
+    var viewerCrownZoom: Boolean
+        get() = runCatching { store.decodeBool(KEY_VIEWER_CROWN_ZOOM, false) }.getOrDefault(false)
+        set(value) {
+            runCatching { store.encode(KEY_VIEWER_CROWN_ZOOM, value) }
         }
 
     fun searchHistory(): List<String> =

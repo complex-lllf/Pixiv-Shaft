@@ -219,6 +219,20 @@ fun SearchScreen(
                                             },
                                         )
                                     }
+                                    if (session.selectedTags.size > 2) {
+                                        CompactButton(
+                                            onClick = { session.selectedTags.clear() },
+                                            colors = ButtonDefaults.filledTonalButtonColors(
+                                                containerColor = MaterialTheme.colorScheme.errorContainer,
+                                            ),
+                                            label = {
+                                                Text(
+                                                    text = "清空",
+                                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                                )
+                                            },
+                                        )
+                                    }
                                 }
                             }
 
@@ -314,6 +328,24 @@ fun SearchScreen(
                                         },
                                         colors = selectedButtonColors(option == session.sort),
                                         label = { Text(option.label) },
+                                    )
+                                }
+                            }
+
+                            OptionRow(title = "收藏数过滤", modifier = Modifier.padding(top = 2.dp)) {
+                                listOf("1000", "5000", "10000").forEach { num ->
+                                    val userTag = "${num}users入り"
+                                    val active = session.selectedTags.any { it.equals(userTag, ignoreCase = true) }
+                                    CompactButton(
+                                        onClick = {
+                                            session.selectedTags.removeAll { it.endsWith("users入り", ignoreCase = true) }
+                                            if (!active) {
+                                                session.selectedTags.add(userTag)
+                                            }
+                                            if (session.selectedTags.isNotEmpty() || session.keyword.isNotBlank()) submit()
+                                        },
+                                        colors = selectedButtonColors(active),
+                                        label = { Text("${num}+") },
                                     )
                                 }
                             }
