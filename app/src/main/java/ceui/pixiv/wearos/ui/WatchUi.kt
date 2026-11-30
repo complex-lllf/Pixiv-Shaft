@@ -98,8 +98,14 @@ fun WatchImage(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
     targetSize: Int = 512,
+    onImageLoaded: ((width: Int, height: Int) -> Unit)? = null,
 ) {
     val image = rememberWatchImage(model, targetSize)
+    LaunchedEffect(image) {
+        if (image != null) {
+            onImageLoaded?.invoke(image.width, image.height)
+        }
+    }
     if (image != null) {
         Image(
             bitmap = image,
