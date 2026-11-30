@@ -13,6 +13,8 @@ on:
   push:
     branches:
       - wearos-mod
+      # 内置 mihomo 内核的实验分支：同一条流水线，额外把内核塞进 jniLibs。
+      - wearos-mod-mihomo
     # 纯文档 / 截图改动不触发构建：改个 README 就把正在跑的 release 编译
     # 顶掉（concurrency.cancel-in-progress）是最冤的「构建被取消」。
     paths-ignore:
@@ -37,7 +39,7 @@ concurrency:
 
 env:
   # AGP 9 的 R8/KSP/CMake 峰值需要 4G 以上；runner 有 16G，给足避免 daemon 被 OOM 杀掉。
-  GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+  GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=2g -Dfile.encoding=UTF-8"
 
 jobs:
   # ── 发布版：github 渠道 release（R8 + 资源裁剪）────────────────────────────────
@@ -93,6 +95,67 @@ jobs:
           ./gradlew --version
 
       # 只用 github 渠道：google 渠道是 Play 的 lite 包，与本分支的裁剪目标无关。
+      # 只有 mihomo 分支需要内核：从 MetaCubeX/mihomo 拉 android 构建，解压成 jniLibs 里的 libmihomo.so。
+      # 二进制不进仓库（每个 ABI ~20MB），每次构建现拉，版本号集中在这里。
+      - name: Bundle mihomo core
+        if: github.ref_name == 'wearos-mod-mihomo'
+        env:
+          MIHOMO_VERSION: v1.19.34
+        run: |
+          set -euo pipefail
+          base="https://github.com/MetaCubeX/mihomo/releases/download/${MIHOMO_VERSION}"
+          mkdir -p app/src/main/jniLibs/arm64-v8a app/src/main/jniLibs/armeabi-v7a
+          curl -fL --retry 3 --retry-delay 2 -o /tmp/mihomo-arm64.gz \
+            "${base}/mihomo-android-arm64-v8-${MIHOMO_VERSION}.gz"
+          curl -fL --retry 3 --retry-delay 2 -o /tmp/mihomo-armv7.gz \
+            "${base}/mihomo-android-armv7-${MIHOMO_VERSION}.gz"
+          gzip -dc /tmp/mihomo-arm64.gz > app/src/main/jniLibs/arm64-v8a/libmihomo.so
+          gzip -dc /tmp/mihomo-armv7.gz > app/src/main/jniLibs/armeabi-v7a/libmihomo.so
+          chmod +x app/src/main/jniLibs/arm64-v8a/libmihomo.so app/src/main/jniLibs/armeabi-v7a/libmihomo.so
+          # 官方 android 构建带着完整调试符号（单个 60MB+），用 runner 上自带的 NDK llvm-strip 去掉，
+          # 能砍到 ~15MB/个。找不到工具就跳过，不影响构建。
+          STRIP="$(ls "${ANDROID_NDK_HOME:-/usr/local/lib/android/sdk/ndk}"/*/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip 2>/dev/null | head -1 || true)"
+          if [ -n "$STRIP" ] && [ -x "$STRIP" ]; then
+            echo "stripping with $STRIP"
+            "$STRIP" --strip-all app/src/main/jniLibs/arm64-v8a/libmihomo.so || true
+            "$STRIP" --strip-all app/src/main/jniLibs/armeabi-v7a/libmihomo.so || true
+          else
+            echo "llvm-strip not found, keep unstripped binaries"
+          fi
+          ls -l app/src/main/jniLibs/*/libmihomo.so
+
+      - name: Bundle mihomo geodata
+        if: github.ref_name == 'wearos-mod-mihomo'
+        run: |
+          set -euo pipefail
+          # 内核在 -d 目录里找不到地理库时会联网下载，此时还没有代理通路，启动会卡住。
+          # 随包带上 Country.mmdb + geosite.dat（约 11MB），首次启动由 App 复制到工作目录。
+          base="https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest"
+          mkdir -p app/src/main/assets/mihomo
+          curl -fL --retry 3 --retry-delay 2 -o app/src/main/assets/mihomo/Country.mmdb "${base}/country.mmdb"
+          curl -fL --retry 3 --retry-delay 2 -o app/src/main/assets/mihomo/geosite.dat "${base}/geosite.dat"
+          ls -l app/src/main/assets/mihomo/
+      - name: Auto bump WearOS version
+        run: |
+          python3 - << 'INNER'
+          import glob, os, re
+          ref_type = os.environ.get("GITHUB_REF_TYPE", "")
+          ref_name = os.environ.get("GITHUB_REF_NAME", "")
+          run_num = int(os.environ.get("GITHUB_RUN_NUMBER", "1"))
+          for path in glob.glob("app/build.gradle*"):
+              s = open(path, encoding="utf-8").read()
+              if ref_type == "tag" and ref_name.startswith("v"):
+                  ver_name = ref_name[1:]
+              else:
+                  m = re.search(r'versionName\s*=?\s*["\']([^"\']+)', s)
+                  base = m.group(1).split("+")[0] if m else "4.9.11-wear5"
+                  ver_name = f"{base}+b{run_num}"
+              s = re.sub(r'(versionName\s*=?\s*["\'])[^"\']+(["\'])', lambda m: m.group(1) + ver_name + m.group(2), s)
+              s = re.sub(r'(versionCode\s*=?\s*)(\d+)', lambda m: m.group(1) + str(491100 + run_num), s, count=1)
+              open(path, "w", encoding="utf-8").write(s)
+              print(f"Auto version -> {ver_name} (code {491100 + run_num})")
+          INNER
+
       - name: Assemble release
         env:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
