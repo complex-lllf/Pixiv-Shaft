@@ -140,4 +140,22 @@ object WatchPrefs {
 
     /** 是否应该把这条作品从列表里过滤掉（目前只有 R-18 一条规则）。 */
     fun shouldHide(illust: Illust): Boolean = hideR18 && illust.isR18File()
+
+    private const val KEY_MIHOMO_PROFILES = "watch_mihomo_profiles_json"
+    private const val KEY_MIHOMO_ACTIVE_ID = "watch_mihomo_active_profile_id"
+
+    /** 统一配置列表 JSON（包含在线订阅与本地 YAML 配置文件） */
+    var mihomoProfilesJson: String
+        get() = runCatching { store.decodeString(KEY_MIHOMO_PROFILES, "[]") }.getOrNull().orEmpty().ifEmpty { "[]" }
+        set(value) {
+            runCatching { store.encode(KEY_MIHOMO_PROFILES, value) }
+        }
+
+    /** 当前激活的配置 ID */
+    var mihomoActiveProfileId: String
+        get() = runCatching { store.decodeString(KEY_MIHOMO_ACTIVE_ID, "") }.getOrNull().orEmpty()
+        set(value) {
+            runCatching { store.encode(KEY_MIHOMO_ACTIVE_ID, value.trim()) }
+        }
+
 }

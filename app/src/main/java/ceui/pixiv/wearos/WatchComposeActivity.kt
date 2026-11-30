@@ -71,6 +71,7 @@ sealed interface WatchRoute {
     data object Settings : WatchRoute
     data object MihomoNodes : WatchRoute
     data object FilePicker : WatchRoute
+    data object ProfileManager : WatchRoute
     data class FollowingUsers(val session: UserListSession = UserListSession()) : WatchRoute
     data class Artist(
         val userId: Long,

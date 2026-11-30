@@ -42,7 +42,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -76,13 +75,6 @@ import kotlin.math.hypot
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/**
- * 纯黑全屏看图器（完整整合版）：
- * - 三星 Galaxy Watch 虚拟触控表圈 / 物理表冠原生支持（翻页 / 缩放切换）；
- * - 双击画面正中心放大 / 复位，顶部「1x」快捷还原，切换 HD 画质自动刷新复位；
- * - 底部弧形隐形唤醒热区 + 抗微滑单击检测，看长图时轻松调出底部栏；
- * - 竖向超长图/横向超宽图自适应阅读 + 三星浏览器式四角斜向内划看角。
- */
 @Composable
 fun ImageViewerScreen(
     illust: Illust,
@@ -135,7 +127,6 @@ fun ImageViewerScreen(
         }
     }
 
-    // 虚拟 ScrollableState：让三星 One UI Watch 识别当前页面并激活边缘虚拟触控表圈
     val rotaryProxyScrollState = rememberScrollableState { delta ->
         handleCrownDelta(-delta)
         delta
@@ -196,7 +187,6 @@ fun ImageViewerScreen(
                 )
             }
 
-            // 顶部弧形区：纯数字页码 + 放大时的快捷「1x」还原小按钮
             AnimatedVisibility(
                 visible = (showChrome && count > 1) || isCurrentZoomed,
                 enter = fadeIn(),
@@ -245,7 +235,6 @@ fun ImageViewerScreen(
                 }
             }
 
-            // 底部隐形轻触唤醒区（栏位隐藏时轻点表盘底部弧形边缘直接唤出操作栏）
             if (!showChrome) {
                 Box(
                     modifier = Modifier
@@ -261,7 +250,6 @@ fun ImageViewerScreen(
                 )
             }
 
-            // 底部弧形区：对称放置 HD 原图切换（切换时同步刷新复位大小）/ 下载 / 关闭按钮
             AnimatedVisibility(
                 visible = showChrome,
                 enter = fadeIn(),
@@ -471,7 +459,6 @@ private fun ZoomablePage(
         modifier = Modifier
             .fillMaxSize()
             .onSizeChanged { boxSize = it }
-            // 1. 三星浏览器式四角斜向内划手势（收窄至 45° 斜角扇区，避免与边缘虚拟触控表圈冲突）
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -534,7 +521,6 @@ private fun ZoomablePage(
                     }
                 }
             }
-            // 2. 双指捏合缩放 & 单指防抖拖拽（加入 touchSlop 过滤，长图阅读时轻点不吞事件）
             .pointerInput(longMode, imageSize) {
                 val slop = viewConfiguration.touchSlop
                 awaitEachGesture {
@@ -596,7 +582,6 @@ private fun ZoomablePage(
                     }
                 }
             }
-            // 3. 单击显隐栏位 & 双击画面正中心放大 / 恢复原大小
             .pointerInput(longMode, imageSize) {
                 detectTapGestures(
                     onTap = { onSingleTap() },
