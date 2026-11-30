@@ -15,6 +15,7 @@ object WatchPrefs {
     private const val KEY_THUMB_LARGE = "watch_thumb_large"
     private const val KEY_HIDE_R18 = "watch_hide_r18"
     private const val KEY_SEARCH_HISTORY = "watch_search_history"
+    private const val KEY_VIEWER_CROWN_ZOOM = "watch_viewer_crown_zoom"
     private const val MAX_HISTORY = 8
 
     private val store: MMKV get() = MMKV.defaultMMKV()
@@ -31,6 +32,13 @@ object WatchPrefs {
         get() = runCatching { store.decodeBool(KEY_HIDE_R18, true) }.getOrDefault(true)
         set(value) {
             runCatching { store.encode(KEY_HIDE_R18, value) }
+        }
+
+    /** 看图器旋转表冠行为：false = 翻页（默认），true = 缩放。 */
+    var viewerCrownZoom: Boolean
+        get() = runCatching { store.decodeBool(KEY_VIEWER_CROWN_ZOOM, false) }.getOrDefault(false)
+        set(value) {
+            runCatching { store.encode(KEY_VIEWER_CROWN_ZOOM, value) }
         }
 
     fun searchHistory(): List<String> =

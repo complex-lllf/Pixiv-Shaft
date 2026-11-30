@@ -1,7 +1,9 @@
 package ceui.pixiv.wearos.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -67,6 +69,7 @@ import kotlinx.coroutines.launch
  * <p>进页面时补一次 `/v1/illust/detail`：列表给的是精简 bean，多图作品的 `meta_pages` 常常是
  * 空的，不补这一步，点进看图页只会重复看到封面同一张图。
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun DetailScreen(
     illust: Illust,
@@ -79,6 +82,7 @@ fun DetailScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val haptic = rememberRefreshHaptic()
     val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
 
     var detail by remember(illust.id) { mutableStateOf(illust) }
@@ -196,26 +200,53 @@ fun DetailScreen(
                         ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        FilledTonalIconButton(
-                            onClick = {
-                                val next = !bookmarked
-                                bookmarked = next
-                                runCatching { PixivActions.setIllustBookmark(detail, next) }
-                                    .onSuccess {
-                                        WatchToastBus.show(if (next) "已收藏" else "已取消收藏")
-                                    }
-                                    .onFailure {
-                                        bookmarked = !next
-                                        WatchToastBus.show("操作失败")
-                                    }
-                            },
-                            colors = if (bookmarked) {
-                                IconButtonDefaults.filledIconButtonColors()
-                            } else {
-                                IconButtonDefaults.filledTonalIconButtonColors()
-                            },
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (bookmarked) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerHigh
+                                    },
+                                )
+                                .combinedClickable(
+                                    onClick = {
+                                        val next = !bookmarked
+                                        bookmarked = next
+                                        runCatching {
+                                            PixivActions.setIllustBookmark(detail, next, Params.TYPE_PUBLIC)
+                                        }.onSuccess {
+                                            WatchToastBus.show(if (next) "已公开收藏" else "已取消收藏")
+                                        }.onFailure {
+                                            bookmarked = !next
+                                            WatchToastBus.show("操作失败")
+                                        }
+                                    },
+                                    onLongClick = {
+                                        haptic()
+                                        bookmarked = true
+                                        runCatching {
+                                            PixivActions.setIllustBookmark(detail, true, Params.TYPE_PRIVATE)
+                                        }.onSuccess {
+                                            WatchToastBus.show("已私人收藏")
+                                        }.onFailure {
+                                            WatchToastBus.show("私人收藏失败")
+                                        }
+                                    },
+                                ),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Icon(Icons.Filled.Favorite, contentDescription = "收藏")
+                            Icon(
+                                imageVector = Icons.Filled.Favorite,
+                                contentDescription = "收藏（长按私人收藏）",
+                                tint = if (bookmarked) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                            )
                         }
 
                         val userId = detail.user?.id ?: 0L

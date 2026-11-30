@@ -27,6 +27,7 @@ import com.bumptech.glide.Glide
 import java.io.File
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -46,12 +47,20 @@ fun SettingsScreen(
 
     var cacheMb by remember { mutableStateOf<Float?>(null) }
     var clearing by remember { mutableStateOf(false) }
+    var crownZoom by remember { mutableStateOf(WatchPrefs.viewerCrownZoom) }
+    var confirmLogout by remember { mutableStateOf(false) }
 
     suspend fun refreshCacheSize() {
         cacheMb = withContext(Dispatchers.IO) { dirSizeMb(context.cacheDir) }
     }
 
     LaunchedEffect(Unit) { refreshCacheSize() }
+    LaunchedEffect(confirmLogout) {
+        if (confirmLogout) {
+            delay(3000)
+            confirmLogout = false
+        }
+    }
 
     AppScaffold {
         ScreenScaffold(
@@ -87,6 +96,19 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth(),
                         label = {
                             Text("隐藏 R-18：" + if (WatchUiFlags.hideR18) "开" else "关")
+                        },
+                    )
+                }
+                item {
+                    CompactButton(
+                        onClick = {
+                            val next = !crownZoom
+                            crownZoom = next
+                            WatchPrefs.viewerCrownZoom = next
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = {
+                            Text("看图器表冠：" + if (crownZoom) "缩放" else "翻页")
                         },
                     )
                 }
@@ -149,9 +171,33 @@ fun SettingsScreen(
                 }
                 item {
                     CompactButton(
-                        onClick = onReLogin,
+                        onClick = {
+                            if (confirmLogout) {
+                                confirmLogout = false
+                                onReLogin()
+                            } else {
+                                confirmLogout = true
+                                WatchToastBus.show("再点一次确认退出登录")
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text("重新登录") },
+                        colors = if (confirmLogout) {
+                            ButtonDefaults.filledTonalButtonColors(
+                                containerColor = MaterialTheme.colorScheme.errorContainer,
+                            )
+                        } else {
+                            ButtonDefaults.filledTonalButtonColors()
+                        },
+                        label = {
+                            Text(
+                                text = if (confirmLogout) "确认退出登录？（3秒恢复）" else "退出登录",
+                                color = if (confirmLogout) {
+                                    MaterialTheme.colorScheme.onErrorContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                            )
+                        },
                     )
                 }
             }
