@@ -191,7 +191,7 @@ fun HomeScreen(
                     "post consumed=${consumed.y} avail=$dy canBack=${listState.canScrollBackward} " +
                         "loading=${feed.loading}",
                 )
-                if (dy <= 0f || feed.loading || listState.canScrollBackward) {
+                if (source != NestedScrollSource.UserInput || dy <= 0f || feed.loading || listState.canScrollBackward) {
                     return Offset.Zero
                 }
                 pullProgress = (pullProgress + dy / pullThresholdPx).coerceIn(0f, 1f)
