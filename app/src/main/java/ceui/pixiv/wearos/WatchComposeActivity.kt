@@ -34,6 +34,7 @@ import ceui.pixiv.wearos.ui.SearchScreen
 import ceui.pixiv.wearos.ui.SearchSession
 import ceui.pixiv.wearos.ui.SeriesScreen
 import ceui.pixiv.wearos.ui.SettingsScreen
+import ceui.pixiv.wearos.ui.ProfileManagerScreen
 import ceui.pixiv.wearos.ui.UserListSession
 import ceui.pixiv.wearos.ui.WatchAppTheme
 import ceui.pixiv.wearos.ui.WatchToastBus
@@ -178,6 +179,7 @@ private fun WatchApp() {
                         },
                         onOpenNodes = { push(WatchRoute.MihomoNodes) },
                         onOpenFilePicker = { push(WatchRoute.FilePicker) },
+                        onOpenProfileManager = { push(WatchRoute.ProfileManager) },
                         onBack = pop,
                     )
 
@@ -185,6 +187,11 @@ private fun WatchApp() {
 
                     WatchRoute.FilePicker -> FilePickerScreen(
                         onPicked = { pop() },
+                        onBack = pop,
+                    )
+
+                    WatchRoute.ProfileManager -> ProfileManagerScreen(
+                        onOpenSafFallback = { push(WatchRoute.FilePicker) },
                         onBack = pop,
                     )
 

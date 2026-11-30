@@ -53,6 +53,7 @@ fun SettingsScreen(
     onReLogin: () -> Unit,
     onOpenNodes: () -> Unit,
     onOpenFilePicker: () -> Unit,
+    onOpenProfileManager: () -> Unit = {},
     onBack: () -> Unit,
 ) {
     val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)

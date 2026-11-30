@@ -20,6 +20,8 @@ object WatchPrefs {
     private const val KEY_MIHOMO_SELECTED_NODE = "watch_mihomo_selected_node"
     private const val KEY_MIHOMO_CONFIG_SOURCE = "watch_mihomo_config_source"
     private const val KEY_MIHOMO_SUB_URL = "watch_mihomo_sub_url"
+    private const val KEY_MIHOMO_PROFILES = "watch_mihomo_profiles_json"
+    private const val KEY_MIHOMO_ACTIVE_ID = "watch_mihomo_active_profile_id"
     private const val KEY_VIEWER_CROWN_ZOOM = "watch_viewer_crown_zoom"
     private const val MAX_HISTORY = 8
 

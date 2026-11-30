@@ -489,4 +489,94 @@ object WatchMihomo {
         }
         return false
     }
+
+    private fun profileCacheFile(context: Context, profileId: String): File {
+        val dir = File(File(context.filesDir, "mihomo"), "profiles")
+        if (!dir.exists()) dir.mkdirs()
+        return File(dir, "$profileId.yaml")
+    }
+
+    /** 判断某条配置的独立缓存文件是否已存在（切换时可直接复用，无需重复下载） */
+    fun hasCachedProfile(context: Context, profileId: String): Boolean {
+        val f = profileCacheFile(context, profileId)
+        return f.exists() && f.length() > 0L
+    }
+
+    /** 删除某条配置的缓存文件 */
+    fun deleteCachedProfile(context: Context, profileId: String) {
+        runCatching { profileCacheFile(context, profileId).delete() }
+    }
+
+    /** 直接使用本地已缓存的独立配置文件激活（无需重新下载，切换秒生效） */
+    suspend fun activateCachedProfile(
+        context: Context,
+        profileId: String,
+        displayName: String,
+    ): Result<Int> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cached = profileCacheFile(context, profileId)
+            require(cached.exists() && cached.length() > 0L) { "缓存文件不存在，请先刷新" }
+            val raw = cached.readText(Charsets.UTF_8)
+            val port = applyConfigText(context, raw, displayName)
+            WatchPrefs.mihomoActiveProfileId = profileId
+            WatchPrefs.mihomoConfigSource = displayName
+            port
+        }
+    }
+
+    /** 将本地 YAML Uri 导入为独立缓存配置并立即激活 */
+    suspend fun importLocalProfile(
+        context: Context,
+        uri: Uri,
+        profileId: String,
+        displayName: String,
+    ): Result<Int> = withContext(Dispatchers.IO) {
+        runCatching {
+            val raw = context.contentResolver.openInputStream(uri)?.use {
+                it.bufferedReader(Charsets.UTF_8).readText()
+            } ?: error("无法读取所选文件")
+            val port = applyConfigText(context, raw, displayName)
+            profileCacheFile(context, profileId).writeText(raw, Charsets.UTF_8)
+            WatchPrefs.mihomoActiveProfileId = profileId
+            WatchPrefs.mihomoConfigSource = displayName
+            port
+        }
+    }
+
+    /** 从订阅链接拉取/刷新 YAML，写入独立缓存文件并立即激活 */
+    suspend fun refreshUrlProfile(
+        context: Context,
+        url: String,
+        profileId: String,
+        displayName: String,
+    ): Result<Int> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanUrl = url.trim()
+            require(cleanUrl.startsWith("http://") || cleanUrl.startsWith("https://")) {
+                "订阅链接需以 http:// 或 https:// 开头"
+            }
+            val client = okhttp3.OkHttpClient.Builder()
+                .connectTimeout(12, java.util.concurrent.TimeUnit.SECONDS)
+                .readTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+                .followRedirects(true)
+                .build()
+            val req = okhttp3.Request.Builder()
+                .url(cleanUrl)
+                .header("User-Agent", "ClashMeta/1.18.0 mihomo")
+                .build()
+            val raw = client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    error("HTTP " + resp.code)
+                }
+                resp.body?.string().orEmpty()
+            }
+            val port = applyConfigText(context, raw, displayName)
+            profileCacheFile(context, profileId).writeText(raw, Charsets.UTF_8)
+            WatchPrefs.mihomoSubUrl = cleanUrl
+            WatchPrefs.mihomoActiveProfileId = profileId
+            WatchPrefs.mihomoConfigSource = displayName
+            port
+        }
+    }
+
 }
