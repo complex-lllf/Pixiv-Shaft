@@ -81,7 +81,7 @@ class SearchSession {
      * <p>用 SnapshotStateList 而不是回调：选标签页是压在搜索页上面的一层路由，
      * 它直接往会话里丢结果，搜索页重新组合时就看到了，不用在路由里传函数。
      */
-    val pickedTags = mutableStateListOf<String>()
+    val selectedTags = mutableStateListOf<String>()
 }
 
 /** 关注画师列表会话（`offset` 翻页，数据自己存着）。 */

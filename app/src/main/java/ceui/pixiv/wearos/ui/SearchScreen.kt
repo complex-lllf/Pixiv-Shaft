@@ -1,11 +1,13 @@
 package ceui.pixiv.wearos.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
@@ -21,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
-import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.CompactButton
@@ -61,9 +62,9 @@ enum class SortOption(val label: String, val apiValue: String) {
 }
 
 /**
- * 搜索页：输入框 + 相关标签 + 搜索范围 / 排序 + 历史词条 + 结果流。
+ * 搜索页：已固化标签胶囊 + Gboard 输入框 + 联想标签 + 搜索范围 / 排序 + 历史词条 + 结果流。
  *
- * <p>以图搜图已按要求整块移除，页面里不再有第二个「用图片搜」的入口。
+ * <p>单页闭环交互：输入词 → 点选联想标签固化为带 × 的胶囊并清空草稿 → 可继续用 Gboard 输下一个标签 → 点搜索提交。
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -71,31 +72,24 @@ fun SearchScreen(
     initialWord: String,
     session: SearchSession,
     onOpenDetail: (Illust) -> Unit,
-    onOpenTagPicker: () -> Unit,
     onBack: () -> Unit,
 ) {
     val listState = rememberRestoredScroll(session.scroll)
     val scope = rememberCoroutineScope()
     val feed = session.feed
 
-    // 输入词 / 范围 / 排序都存在会话里：进详情再返回，输入框和结果都还在。
     var history by remember { mutableStateOf(WatchPrefs.searchHistory()) }
-
-    // 「相关标签」候选词：边打字边从 pixiv 的自动补全接口取。
     var suggestions by remember { mutableStateOf<List<TagSuggestion>>(emptyList()) }
 
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val submit: () -> Unit = {
-        // 提交后主动清焦点：Gboard 才会收起，不然搜完了键盘还压在上面。
         focusManager.clearFocus(force = true)
-        val word = session.keyword.trim()
+        val word = buildSearchQuery(session.selectedTags, session.keyword)
         if (word.isNotEmpty() && !feed.loading) {
             WatchPrefs.rememberSearch(word)
             history = WatchPrefs.searchHistory()
-            // 记下「已经搜过的词」：输入框内容与它一致时不再弹相关标签。
             session.submitted = word
             feed.reset()
-            // 提交新关键词 → 列表回到顶部。
             session.scroll.reset()
             scope.launch {
                 runCatching { listState.scrollToItem(0) }
@@ -122,15 +116,17 @@ fun SearchScreen(
     }
 
     LaunchedEffect(initialWord) {
-        if (initialWord.isNotBlank() && feed.items.isEmpty()) {
-            session.keyword = initialWord
+        if (initialWord.isNotBlank() && feed.items.isEmpty() && session.selectedTags.isEmpty()) {
+            session.selectedTags.add(initialWord.trim())
+            session.keyword = ""
             submit()
         }
     }
-    // 相关标签：停止输入 320ms 才发请求；换词时协程自动取消，旧结果不会顶掉新的。
-    LaunchedEffect(session.keyword, session.submitted) {
+
+    // 联想标签：停止输入 320ms 才发请求；换词时协程自动取消。
+    LaunchedEffect(session.keyword) {
         val word = session.keyword.trim()
-        if (word.isEmpty() || word == session.submitted) {
+        if (word.isEmpty()) {
             suggestions = emptyList()
             return@LaunchedEffect
         }
@@ -147,19 +143,11 @@ fun SearchScreen(
                         TagSuggestion(tag, bean.getTranslated_name()?.trim()?.takeIf { it.isNotEmpty() })
                     }
                 }
-                // 译名不同但原名相同的会重复，去重后再截断。
                 .distinctBy { it.tag }
                 .take(MAX_SUGGESTIONS)
         }.getOrDefault(emptyList())
     }
-    // 「选标签」页挑回来的词 → 并进输入框（已存在的标签不重复加），再清空待处理列表。
-    val picked = session.pickedTags
-    LaunchedEffect(picked.toList()) {
-        if (picked.isNotEmpty()) {
-            session.keyword = mergeTags(session.keyword, picked.toList())
-            picked.clear()
-        }
-    }
+
     PagingEffect(listState = listState, state = feed, onLoadMore = loadMore)
 
     AppScaffold {
@@ -178,7 +166,8 @@ fun SearchScreen(
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.Center,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 CompactButton(
                                     onClick = onBack,
@@ -192,39 +181,71 @@ fun SearchScreen(
                                     label = { Text("搜索") },
                                 )
                             }
-                            // 「选标签」单独占一行、做得宽一点：塞进上面那排会挤成三个小胶囊，
-                            // 圆表边缘还容易被裁掉，点起来很难受。
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 24.dp, end = 24.dp, top = 4.dp),
-                                horizontalArrangement = Arrangement.Center,
-                            ) {
-                                CompactButton(
-                                    onClick = onOpenTagPicker,
-                                    modifier = Modifier.fillMaxWidth(0.8f),
-                                    label = { Text("选标签（搜索 → 挑 → 完成）") },
-                                )
+
+                            // 已固化的标签胶囊区（点击胶囊或 × 单独取消标签）
+                            if (session.selectedTags.isNotEmpty()) {
+                                FlowRow(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 10.dp, end = 10.dp, top = 6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(
+                                        4.dp,
+                                        Alignment.CenterHorizontally,
+                                    ),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    session.selectedTags.toList().forEach { tag ->
+                                        CompactButton(
+                                            onClick = { session.selectedTags.remove(tag) },
+                                            colors = selectedButtonColors(true),
+                                            label = {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                ) {
+                                                    Text(
+                                                        text = tag,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                    Icon(
+                                                        imageVector = Icons.Filled.Close,
+                                                        contentDescription = "移除标签 $tag",
+                                                        modifier = Modifier
+                                                            .size(14.dp)
+                                                            .clickable { session.selectedTags.remove(tag) },
+                                                    )
+                                                }
+                                            },
+                                        )
+                                    }
+                                }
                             }
+
                             WatchTextField(
                                 value = session.keyword,
                                 onValueChange = { session.keyword = it },
-                                placeholder = "标签 / 作品名",
+                                placeholder = if (session.selectedTags.isEmpty()) "标签 / 作品名" else "继续追加标签…",
                                 onSubmit = submit,
-                                modifier = Modifier.padding(top = 2.dp),
-                                // 键盘上的「搜索」只收键盘，不立刻搜 —— 否则相关标签根本没机会
-                                // 露出来；真正发请求要点页面上的「搜索」。
+                                modifier = Modifier.padding(top = 6.dp),
                                 imeActionSubmits = false,
                             )
-                            // 边打字用自动补全当候选；已经搜过就用回包里的 related_tags。
-                            // （自动补全偶尔对非日文输入返回空，退到 related_tags 就不会整行消失。）
+
                             val chips = suggestions.ifEmpty {
                                 session.relatedTags
-                                    .map { TagSuggestion(it.searchWord, it.translated_name?.trim()?.takeIf { t -> t.isNotEmpty() }) }
+                                    .map {
+                                        TagSuggestion(
+                                            it.searchWord,
+                                            it.translated_name?.trim()?.takeIf { t -> t.isNotEmpty() },
+                                        )
+                                    }
                                     .filter { it.tag.isNotEmpty() }
                                     .distinctBy { it.tag }
                                     .take(MAX_SUGGESTIONS)
+                            }.filter { candidate ->
+                                session.selectedTags.none { it.equals(candidate.tag, ignoreCase = true) }
                             }
+
                             if (chips.isNotEmpty()) {
                                 Text(
                                     text = "相关标签",
@@ -246,8 +267,13 @@ fun SearchScreen(
                                     chips.forEach { suggestion ->
                                         CompactButton(
                                             onClick = {
-                                                session.keyword = mergeTags(session.keyword, listOf(suggestion.tag))
-                                                submit()
+                                                // 点选即固化为标签胶囊，清空草稿方便继续用 Gboard 输下一个
+                                                if (session.selectedTags.none { it.equals(suggestion.tag, ignoreCase = true) }) {
+                                                    session.selectedTags.add(suggestion.tag)
+                                                }
+                                                session.keyword = ""
+                                                suggestions = emptyList()
+                                                focusManager.clearFocus(force = true)
                                             },
                                             label = {
                                                 Text(
@@ -262,6 +288,7 @@ fun SearchScreen(
                                     }
                                 }
                             }
+
                             OptionRow(
                                 title = "范围",
                                 modifier = Modifier.padding(top = 4.dp),
@@ -270,26 +297,28 @@ fun SearchScreen(
                                     CompactButton(
                                         onClick = {
                                             session.target = option
-                                            if (session.keyword.isNotBlank()) submit()
+                                            if (session.selectedTags.isNotEmpty() || session.keyword.isNotBlank()) submit()
                                         },
                                         colors = selectedButtonColors(option == session.target),
                                         label = { Text(option.label) },
                                     )
                                 }
                             }
+
                             OptionRow(title = "排序", modifier = Modifier.padding(top = 2.dp)) {
                                 SortOption.entries.forEach { option ->
                                     CompactButton(
                                         onClick = {
                                             session.sort = option
-                                            if (session.keyword.isNotBlank()) submit()
+                                            if (session.selectedTags.isNotEmpty() || session.keyword.isNotBlank()) submit()
                                         },
                                         colors = selectedButtonColors(option == session.sort),
                                         label = { Text(option.label) },
                                     )
                                 }
                             }
-                            if (history.isNotEmpty() && session.keyword.isBlank()) {
+
+                            if (history.isNotEmpty() && session.keyword.isBlank() && session.selectedTags.isEmpty()) {
                                 Text(
                                     text = "最近搜索",
                                     style = MaterialTheme.typography.labelSmall,
@@ -299,7 +328,12 @@ fun SearchScreen(
                                 history.take(4).forEach { word ->
                                     CompactButton(
                                         onClick = {
-                                            session.keyword = word
+                                            session.selectedTags.clear()
+                                            word.split(" ")
+                                                .map { it.trim() }
+                                                .filter { it.isNotEmpty() }
+                                                .forEach { session.selectedTags.add(it) }
+                                            session.keyword = ""
                                             submit()
                                         },
                                         modifier = Modifier.fillMaxWidth(),
@@ -350,7 +384,7 @@ private fun OptionRow(
                 .fillMaxWidth()
                 .padding(top = 2.dp),
             horizontalArrangement = Arrangement.Center,
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            verticalAlignment = Alignment.CenterVertically,
             content = content,
         )
     }
@@ -385,22 +419,20 @@ private suspend fun searchFirstPage(
     feed.loading = false
 }
 
-/**
- * 把 [tags] 并进搜索词：按空格拆开已有的标签，重复的（忽略大小写）不重复加。
- *
- * <p>pixiv 里空格分隔的多个关键词 = 多标签搜索，所以「选标签」挑回来的词直接接在后面。
- */
-private fun mergeTags(keyword: String, tags: List<String>): String {
-    val words = keyword.split(" ")
-        .map { it.trim() }
-        .filter { it.isNotEmpty() }
-        .toMutableList()
-    tags.map { it.trim() }
-        .filter { it.isNotEmpty() }
-        .forEach { tag ->
-            if (words.none { it.equals(tag, ignoreCase = true) }) {
-                words += tag
-            }
+/** 把已固化的标签胶囊与输入框残留散词去重合并，只拼接原始日文 tag 名。 */
+private fun buildSearchQuery(selectedTags: List<String>, draftKeyword: String): String {
+    val result = mutableListOf<String>()
+    selectedTags.forEach { tag ->
+        val t = tag.trim()
+        if (t.isNotEmpty() && result.none { it.equals(t, ignoreCase = true) }) {
+            result += t
         }
-    return words.joinToString(" ")
+    }
+    draftKeyword.split(" ").forEach { part ->
+        val p = part.trim()
+        if (p.isNotEmpty() && result.none { it.equals(p, ignoreCase = true) }) {
+            result += p
+        }
+    }
+    return result.joinToString(" ")
 }
