@@ -135,6 +135,27 @@ jobs:
           curl -fL --retry 3 --retry-delay 2 -o app/src/main/assets/mihomo/Country.mmdb "${base}/country.mmdb"
           curl -fL --retry 3 --retry-delay 2 -o app/src/main/assets/mihomo/geosite.dat "${base}/geosite.dat"
           ls -l app/src/main/assets/mihomo/
+      - name: Auto bump WearOS version
+        run: |
+          python3 - << 'INNER'
+          import glob, os, re
+          ref_type = os.environ.get("GITHUB_REF_TYPE", "")
+          ref_name = os.environ.get("GITHUB_REF_NAME", "")
+          run_num = int(os.environ.get("GITHUB_RUN_NUMBER", "1"))
+          for path in glob.glob("app/build.gradle*"):
+              s = open(path, encoding="utf-8").read()
+              if ref_type == "tag" and ref_name.startswith("v"):
+                  ver_name = ref_name[1:]
+              else:
+                  m = re.search(r'versionName\s*=?\s*["\']([^"\']+)', s)
+                  base = m.group(1).split("+")[0] if m else "4.9.11-wear5"
+                  ver_name = f"{base}+b{run_num}"
+              s = re.sub(r'(versionName\s*=?\s*["\'])[^"\']+(["\'])', lambda m: m.group(1) + ver_name + m.group(2), s)
+              s = re.sub(r'(versionCode\s*=?\s*)(\d+)', lambda m: m.group(1) + str(491100 + run_num), s, count=1)
+              open(path, "w", encoding="utf-8").write(s)
+              print(f"Auto version -> {ver_name} (code {491100 + run_num})")
+          INNER
+
       - name: Assemble release
         env:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
