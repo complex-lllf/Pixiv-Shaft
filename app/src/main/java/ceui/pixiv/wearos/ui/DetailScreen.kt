@@ -208,7 +208,7 @@ fun DetailScreen(
                                     if (bookmarked) {
                                         MaterialTheme.colorScheme.primary
                                     } else {
-                                        MaterialTheme.colorScheme.surfaceContainerHigh
+                                        MaterialTheme.colorScheme.secondaryContainer
                                     },
                                 )
                                 .combinedClickable(
@@ -244,7 +244,7 @@ fun DetailScreen(
                                 tint = if (bookmarked) {
                                     MaterialTheme.colorScheme.onPrimary
                                 } else {
-                                    MaterialTheme.colorScheme.onSurface
+                                    MaterialTheme.colorScheme.onSecondaryContainer
                                 },
                             )
                         }
