@@ -150,109 +150,18 @@ fun SettingsScreen(
                     )
                 }
                 item {
-                    // 手表上没有 DocumentsUI，系统文件选择器点了没反应，只能走 App 内置的文件浏览。
                     CompactButton(
-                        onClick = onOpenFilePicker,
+                        onClick = onOpenProfileManager,
                         modifier = Modifier.fillMaxWidth(),
                         label = {
+                            val activeLabel = configName.ifEmpty { "点击添加订阅或本地 YAML" }
                             Text(
-                                text = when {
-                                    configName.isNotEmpty() -> "配置：" + configName + "（点击更换）"
-                                    hasConfig -> "重新选择 YAML"
-                                    else -> "浏览文件选择 YAML"
-                                },
+                                text = "配置管理（$activeLabel）",
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         },
                     )
-                }
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        CompactButton(
-                            onClick = { showSubInput = !showSubInput },
-                            label = { Text(if (showSubInput) "收起链接" else "订阅链接") },
-                        )
-                        if (WatchPrefs.mihomoSubUrl.isNotEmpty()) {
-                            CompactButton(
-                                onClick = {
-                                    if (!fetchingSub) {
-                                        fetchingSub = true
-                                        scope.launch {
-                                            WatchMihomo.importFromUrl(context, WatchPrefs.mihomoSubUrl)
-                                                .onSuccess { port ->
-                                                    configName = WatchPrefs.mihomoConfigSource
-                                                    hasConfig = true
-                                                    WatchToastBus.show("订阅已更新（端口 $port），重启内核生效")
-                                                }
-                                                .onFailure {
-                                                    WatchToastBus.show("更新失败：" + (it.message ?: "未知错误"))
-                                                }
-                                            fetchingSub = false
-                                        }
-                                    }
-                                },
-                                label = { Text(if (fetchingSub) "更新中…" else "更新订阅") },
-                            )
-                        }
-                    }
-                }
-                if (showSubInput) {
-                    item {
-                        WatchTextField(
-                            value = subUrlInput,
-                            onValueChange = { subUrlInput = it },
-                            placeholder = "粘贴 Clash 订阅链接",
-                            onSubmit = {
-                                if (!fetchingSub && subUrlInput.isNotBlank()) {
-                                    fetchingSub = true
-                                    scope.launch {
-                                        WatchMihomo.importFromUrl(context, subUrlInput)
-                                            .onSuccess { port ->
-                                                configName = WatchPrefs.mihomoConfigSource
-                                                hasConfig = true
-                                                showSubInput = false
-                                                WatchToastBus.show("已拉取订阅（端口 $port）")
-                                            }
-                                            .onFailure {
-                                                WatchToastBus.show("拉取失败：" + (it.message ?: "未知错误"))
-                                            }
-                                        fetchingSub = false
-                                    }
-                                }
-                            },
-                            imeActionSubmits = true,
-                        )
-                    }
-                    item {
-                        CompactButton(
-                            onClick = {
-                                if (!fetchingSub && subUrlInput.isNotBlank()) {
-                                    fetchingSub = true
-                                    scope.launch {
-                                        WatchMihomo.importFromUrl(context, subUrlInput)
-                                            .onSuccess { port ->
-                                                configName = WatchPrefs.mihomoConfigSource
-                                                hasConfig = true
-                                                showSubInput = false
-                                                WatchToastBus.show("已拉取订阅（端口 $port）")
-                                            }
-                                            .onFailure {
-                                                WatchToastBus.show("拉取失败：" + (it.message ?: "未知错误"))
-                                            }
-                                        fetchingSub = false
-                                    }
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(),
-                            label = { Text(if (fetchingSub) "拉取中…" else "确认拉取订阅") },
-                        )
-                    }
                 }
                 item {
                     CompactButton(
