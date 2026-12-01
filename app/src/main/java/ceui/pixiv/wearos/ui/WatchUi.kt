@@ -129,6 +129,13 @@ fun WatchImage(
     }
 }
 
+
+object WatchBookmarkStore {
+    val states = androidx.compose.runtime.mutableStateMapOf<Long, Boolean>()
+    fun isBookmarked(illust: Illust): Boolean = states[illust.id] ?: illust.isBookmarked
+    fun update(id: Long, bookmarked: Boolean) { states[id] = bookmarked }
+}
+
 /**
  * 列表里的作品卡：大圆角胶囊图 + 右上多图角标 + 底部渐变标题与画师名。
  */
@@ -140,7 +147,7 @@ fun IllustCard(
 ) {
     val haptic = rememberRefreshHaptic()
     val shape = RoundedCornerShape(16.dp)
-    var bookmarked by remember(illust.id, illust.isBookmarked) { mutableStateOf(illust.isBookmarked) }
+    val bookmarked = WatchBookmarkStore.isBookmarked(illust)
     val vc = LocalViewConfiguration.current
     val fastVc = remember(vc) {
         object : ViewConfiguration by vc {
@@ -167,12 +174,12 @@ fun IllustCard(
                     onTap = { onClick() },
                     onDoubleTap = {
                         haptic()
-                        val next = !bookmarked
-                        bookmarked = next
+                        val next = !WatchBookmarkStore.isBookmarked(illust)
+                        WatchBookmarkStore.update(illust.id, next)
                         runCatching {
                             ceui.pixiv.actions.PixivActions
                                 .setIllustBookmark(
-                                    illust,
+                                    illust.copy(is_bookmarked = !next),
                                     next,
                                     ceui.lisa.utils.Params.TYPE_PUBLIC,
                                 )
@@ -182,7 +189,7 @@ fun IllustCard(
                                 else "已取消收藏"
                             )
                         }.onFailure {
-                            bookmarked = !next
+                            WatchBookmarkStore.update(illust.id, !next)
                             WatchToastBus.show(
                                 "收藏操作失败，请稍后重试"
                             )
@@ -240,7 +247,7 @@ fun IllustCard(
                         Icon(
                             imageVector = Icons.Filled.Favorite,
                             contentDescription = null,
-                            tint = if (illust.isBookmarked) {
+                            tint = if (bookmarked) {
                                 Color(0xFFFF5E8E)
                             } else {
                                 MaterialTheme.colorScheme.primary
