@@ -680,12 +680,12 @@ private fun UgoiraPlayerPage(
                         cls.getDeclaredField("file").apply { isAccessible = true }.get(spec) as? String
                     }.getOrNull()
 
-                    val delayMs = runCatching {
+                    val delayMs: Long = runCatching {
                         (cls.getMethod("getDelay").invoke(spec) as? Number)?.toLong()
                     }.getOrNull() ?: runCatching {
                         (cls.getField("delay").get(spec) as? Number)?.toLong()
                     }.getOrNull() ?: runCatching {
-                        cls.getDeclaredField("delay").apply { isAccessible = true }.get(spec) as? Number)?.toLong()
+                        (cls.getDeclaredField("delay").apply { isAccessible = true }.get(spec) as? Number)?.toLong()
                     }.getOrNull() ?: 60L
 
                     if (!fileName.isNullOrBlank()) {
