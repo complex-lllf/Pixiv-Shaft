@@ -426,7 +426,11 @@ object WatchMihomo {
         // 默认行为是 -d 目录里没有 MMDB 就**联网下载**，没有代理通路时会卡在启动阶段。
         // 注意别开 geodata-mode：那会去找 16MB 的 GeoIP.dat，而默认 MMDB 模式只要
         // Country.mmdb + geosite.dat 就能让 GEOIP,CN 规则正常工作（实测这样能起来）。
-        val withGeo = withLog.trimEnd('\n') + "\ngeo-auto-update: false\n"
+        val withGeo = if (Regex("(?m)^\\s*geo-auto-update\\s*:").containsMatchIn(withLog)) {
+            withLog.replace(Regex("(?m)^\\s*geo-auto-update\\s*:.*$"), "geo-auto-update: false")
+        } else {
+            withLog.trimEnd('\n') + "\ngeo-auto-update: false\n"
+        }
         return withGeo
     }
 
