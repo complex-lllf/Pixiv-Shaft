@@ -49,6 +49,7 @@ import ceui.pixiv.wearos.WatchPrefs
 object WatchUiFlags {
     var useLargeThumb by mutableStateOf(WatchPrefs.useLargeThumbnail)
     var hideR18 by mutableStateOf(WatchPrefs.hideR18)
+    var mutedTags by mutableStateOf(WatchPrefs.mutedTags())
 }
 
 /** 带分页的作品流状态。 */
@@ -63,7 +64,22 @@ class IllustFeedState {
 
     /** 列表真正渲染的那份（R-18 过滤只影响显示，不影响分页游标）。 */
     val visibleItems: List<Illust>
-        get() = if (WatchUiFlags.hideR18) items.filter { !it.isR18File() } else items
+        get() {
+            val muted = WatchUiFlags.mutedTags
+            return items.filter { illust ->
+                if (WatchUiFlags.hideR18 && illust.isR18File()) return@filter false
+                if (muted.isNotEmpty()) {
+                    val tags = illust.tags.orEmpty()
+                    val hit = tags.any { tag ->
+                        val n = tag?.name.orEmpty()
+                        val tn = tag?.translated_name.orEmpty()
+                        muted.any { m -> n.equals(m, ignoreCase = true) || tn.equals(m, ignoreCase = true) }
+                    }
+                    if (hit) return@filter false
+                }
+                true
+            }
+        }
 
     fun reset() {
         items = emptyList()
@@ -108,7 +124,7 @@ fun ScalingLazyListScope.illustFeed(
         item { StatusText(message) }
     }
     if (state.loadedOnce && state.visibleItems.isEmpty() && state.error == null) {
-        item { StatusText("这里什么都没有") }
+        item { StatusText("暂无相关作品") }
     }
 
     items(state.visibleItems, key = { it.id }) { illust ->

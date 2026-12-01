@@ -72,6 +72,10 @@ fun SettingsScreen(
     var fetchingSub by remember { mutableStateOf(false) }
     var crownZoom by remember { mutableStateOf(WatchPrefs.viewerCrownZoom) }
     var confirmLogout by remember { mutableStateOf(false) }
+    var confirmClearCache by remember { mutableStateOf(false) }
+    var mutedTags by remember { mutableStateOf(WatchPrefs.mutedTags()) }
+    var newMutedTag by remember { mutableStateOf("") }
+    var showMuteInput by remember { mutableStateOf(false) }
 
     // 内核在跑就把节点列表拉一次（并恢复上次手动选的节点），设置页才好显示当前节点名。
     LaunchedEffect(Unit) {
@@ -96,6 +100,13 @@ fun SettingsScreen(
         if (confirmLogout) {
             delay(3000)
             confirmLogout = false
+        }
+    }
+
+    LaunchedEffect(confirmClearCache) {
+        if (confirmClearCache) {
+            delay(3000)
+            confirmClearCache = false
         }
     }
 
@@ -234,34 +245,118 @@ fun SettingsScreen(
                 item {
                     CompactButton(
                         onClick = {
-                            if (!clearing) {
-                                clearing = true
-                                runCatching { Glide.get(context).clearMemory() }
-                                scope.launch {
-                                    withContext(Dispatchers.IO) {
-                                        runCatching { Glide.get(context).clearDiskCache() }
-                                    }
-                                    cacheMb = withContext(Dispatchers.IO) {
-                                        dirSizeMb(context.cacheDir)
-                                    }
-                                    clearing = false
-                                    WatchToastBus.show("图片缓存已清理")
+                            if (clearing) return@CompactButton
+                            if (!confirmClearCache) {
+                                confirmClearCache = true
+                                return@CompactButton
+                            }
+                            confirmClearCache = false
+                            clearing = true
+                            runCatching { Glide.get(context).clearMemory() }
+                            scope.launch {
+                                withContext(Dispatchers.IO) {
+                                    runCatching { Glide.get(context).clearDiskCache() }
                                 }
+                                cacheMb = withContext(Dispatchers.IO) {
+                                    dirSizeMb(context.cacheDir)
+                                }
+                                clearing = false
+                                WatchToastBus.show("图片缓存已清理")
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
+                        colors = if (confirmClearCache) {
+                            androidx.wear.compose.material3.ButtonDefaults.filledTonalButtonColors(
+                                containerColor = androidx.wear.compose.material3.MaterialTheme.colorScheme.errorContainer,
+                            )
+                        } else {
+                            androidx.wear.compose.material3.ButtonDefaults.filledTonalButtonColors()
+                        },
                         label = {
                             Text(
-                                text = if (clearing) {
-                                    "清理中…"
-                                } else {
-                                    "清理图片缓存 " + (cacheMb?.let {
+                                text = when {
+                                    clearing -> "正在清理缓存…"
+                                    confirmClearCache -> "再次点击确认清理"
+                                    else -> "清理图片缓存 " + (cacheMb?.let {
                                         String.format(Locale.US, "%.1f MB", it)
                                     } ?: "")
                                 },
+                                color = if (confirmClearCache) {
+                                    androidx.wear.compose.material3.MaterialTheme.colorScheme.onErrorContainer
+                                } else {
+                                    androidx.compose.ui.graphics.Color.Unspecified
+                                },
+                                maxLines = 1,
                             )
                         },
                     )
+                }
+                item {
+                    CompactButton(
+                        onClick = { showMuteInput = !showMuteInput },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = {
+                            Text(
+                                text = "屏蔽标签 (${mutedTags.size})",
+                                maxLines = 1,
+                            )
+                        },
+                    )
+                }
+                if (showMuteInput) {
+                    item {
+                        androidx.compose.foundation.layout.Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+                        ) {
+                            androidx.compose.foundation.text.BasicTextField(
+                                value = newMutedTag,
+                                onValueChange = { newMutedTag = it },
+                                singleLine = true,
+                                textStyle = androidx.wear.compose.material3.MaterialTheme.typography.bodySmall.copy(
+                                    color = androidx.wear.compose.material3.MaterialTheme.colorScheme.onSurface,
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                decorationBox = { inner ->
+                                    if (newMutedTag.isEmpty()) {
+                                        Text(
+                                            text = "输入要屏蔽的标签词…",
+                                            style = androidx.wear.compose.material3.MaterialTheme.typography.bodySmall,
+                                            color = androidx.wear.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    inner()
+                                },
+                            )
+                            CompactButton(
+                                onClick = {
+                                    val updated = WatchPrefs.addMutedTag(newMutedTag)
+                                    mutedTags = updated
+                                    WatchUiFlags.mutedTags = updated
+                                    if (newMutedTag.trim().isNotEmpty()) {
+                                        WatchToastBus.show("已添加屏蔽标签「${newMutedTag.trim()}」")
+                                        newMutedTag = ""
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("添加屏蔽标签") },
+                            )
+                            mutedTags.forEach { tag ->
+                                CompactButton(
+                                    onClick = {
+                                        val updated = WatchPrefs.removeMutedTag(tag)
+                                        mutedTags = updated
+                                        WatchUiFlags.mutedTags = updated
+                                        WatchToastBus.show("已移除屏蔽标签「$tag」")
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = { Text("× $tag") },
+                                )
+                            }
+                        }
+                    }
                 }
                 // 可视版本号：之前 versionName/versionCode 从来没随 release 变过，装哪版都显示
                 // 「4.9.11-wear1」，出问题根本分不清手上是哪个包。这里直接把 PackageInfo 显示出来。

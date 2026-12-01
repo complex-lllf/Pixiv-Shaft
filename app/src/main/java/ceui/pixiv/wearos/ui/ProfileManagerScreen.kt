@@ -450,11 +450,17 @@ fun ProfileManagerScreen(
                                         val nextList = profiles.filterNot { it.id == item.id }
                                         profiles = nextList
                                         saveProfiles(nextList)
-                                        if (activeId == item.id) {
+                                        if (activeId == item.id || WatchPrefs.mihomoConfigSource == item.name) {
                                             activeId = ""
+                                            currentSource = ""
                                             WatchPrefs.mihomoActiveProfileId = ""
+                                            WatchPrefs.mihomoConfigSource = ""
+                                            WatchPrefs.mihomoSubUrl = ""
+                                            runCatching {
+                                                java.io.File(java.io.File(context.filesDir, "mihomo"), "config.yaml").delete()
+                                            }
                                         }
-                                        WatchToastBus.show("已移除「${item.name}」")
+                                        WatchToastBus.show("已移除配置「${item.name}」")
                                     },
                                     label = { Text("删除") },
                                 )

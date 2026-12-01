@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.Composable
@@ -38,6 +39,7 @@ import ceui.pixiv.session.SessionManager
 fun ProfileScreen(
     onOpenBookmarks: () -> Unit,
     onOpenFollowingUsers: () -> Unit,
+    onOpenHistory: () -> Unit = {},
     onOpenSettings: () -> Unit,
     onLoggedOut: () -> Unit,
     onBack: () -> Unit,
@@ -106,6 +108,14 @@ fun ProfileScreen(
                 }
                 item {
                     CompactButton(
+                        onClick = onOpenHistory,
+                        modifier = Modifier.fillMaxWidth(),
+                        icon = { Icon(Icons.Filled.History, contentDescription = null) },
+                        label = { Text("浏览历史") },
+                    )
+                }
+                item {
+                    CompactButton(
                         onClick = onOpenSettings,
                         modifier = Modifier.fillMaxWidth(),
                         icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
@@ -131,7 +141,7 @@ fun ProfileScreen(
             title = { Text("退出登录") },
             text = {
                 Text(
-                    text = "退出后要重新登录才能继续浏览。",
+                    text = "退出当前账号后需重新登录方可继续浏览，确认退出？",
                     style = MaterialTheme.typography.bodySmall,
                 )
             },
@@ -142,7 +152,7 @@ fun ProfileScreen(
                         SessionManager.updateSession(null)
                         onLoggedOut()
                     },
-                    label = { Text("退出") },
+                    label = { Text("确认退出") },
                 )
             },
             dismissButton = {

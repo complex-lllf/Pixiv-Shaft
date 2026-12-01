@@ -123,16 +123,42 @@ fun WatchImage(
 /**
  * 列表里的作品卡：大圆角胶囊图 + 右上多图角标 + 底部渐变标题与画师名。
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun IllustCard(
     illust: Illust,
     onClick: () -> Unit,
 ) {
-    val shape = CardDefaults.shape
+    val haptic = rememberRefreshHaptic()
+    var bookmarked by remember(illust.id, illust.isBookmarked) { mutableStateOf(illust.isBookmarked) }
     Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier
+            .fillMaxWidth()
+            .androidx.compose.foundation.combinedClickable(
+                onClick = onClick,
+                onDoubleClick = {
+                    haptic()
+                    val next = !bookmarked
+                    bookmarked = next
+                    runCatching {
+                        ceui.pixiv.actions.PixivActions.setIllustBookmark(
+                            illust,
+                            next,
+                            ceui.lisa.utils.Params.TYPE_PUBLIC,
+                        )
+                    }.onSuccess {
+                        WatchToastBus.show(if (next) "已加入公开收藏" else "已取消收藏")
+                    }.onFailure {
+                        bookmarked = !next
+                        WatchToastBus.show("收藏操作失败，请稍后重试")
+                    }
+                },
+            ),
+        border = BorderStroke(
+            width = if (bookmarked) 1.5.dp else 1.dp,
+            color = if (bookmarked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+        ),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ),

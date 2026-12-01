@@ -92,10 +92,12 @@ fun DetailScreen(
     val tags = remember(detail.id) { detail.tags?.mapNotNull { it?.name }?.take(6).orEmpty() }
 
     LaunchedEffect(illust.id) {
+        ceui.pixiv.wearos.WatchPrefs.recordBrowseHistory(illust)
         runCatching { Client.appApi.getIllust(illust.id) }
             .onSuccess { response ->
                 response.illust?.let { full ->
                     detail = full
+                    ceui.pixiv.wearos.WatchPrefs.recordBrowseHistory(full)
                     bookmarked = full.isBookmarked
                     followed = full.user?.is_followed == true
                 }
@@ -218,10 +220,10 @@ fun DetailScreen(
                                         runCatching {
                                             PixivActions.setIllustBookmark(detail, next, Params.TYPE_PUBLIC)
                                         }.onSuccess {
-                                            WatchToastBus.show(if (next) "已公开收藏" else "已取消收藏")
+                                            WatchToastBus.show(if (next) "已加入公开收藏" else "已取消收藏")
                                         }.onFailure {
                                             bookmarked = !next
-                                            WatchToastBus.show("操作失败")
+                                            WatchToastBus.show("操作失败，请检查网络连接")
                                         }
                                     },
                                     onLongClick = {
@@ -230,9 +232,9 @@ fun DetailScreen(
                                         runCatching {
                                             PixivActions.setIllustBookmark(detail, true, Params.TYPE_PRIVATE)
                                         }.onSuccess {
-                                            WatchToastBus.show("已私人收藏")
+                                            WatchToastBus.show("已加入私人收藏")
                                         }.onFailure {
-                                            WatchToastBus.show("私人收藏失败")
+                                            WatchToastBus.show("私人收藏失败，请稍后重试")
                                         }
                                     },
                                 ),
@@ -267,7 +269,7 @@ fun DetailScreen(
                                         )
                                     }.onFailure {
                                         followed = !next
-                                        WatchToastBus.show("操作失败")
+                                        WatchToastBus.show("操作失败，请检查网络连接")
                                     }
                                 }
                             },
