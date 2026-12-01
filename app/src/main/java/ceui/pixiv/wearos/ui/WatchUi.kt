@@ -7,6 +7,11 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -136,33 +141,56 @@ fun IllustCard(
     val haptic = rememberRefreshHaptic()
     val shape = RoundedCornerShape(16.dp)
     var bookmarked by remember(illust.id, illust.isBookmarked) { mutableStateOf(illust.isBookmarked) }
+    val vc = LocalViewConfiguration.current
+    val fastVc = remember(vc) {
+        object : ViewConfiguration by vc {
+            override val doubleTapTimeoutMillis: Long = 150L
+        }
+    }
+    CompositionLocalProvider(LocalViewConfiguration provides fastVc) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh, shape)
-            .border(if (bookmarked) 1.5.dp else 1.dp, if (bookmarked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, shape)
-            .combinedClickable(
-                onClick = onClick,
-                onDoubleClick = {
-                    haptic()
-                    val next = !bookmarked
-                    bookmarked = next
-                    runCatching {
-                        ceui.pixiv.actions.PixivActions.setIllustBookmark(
-                            illust,
-                            next,
-                            ceui.lisa.utils.Params.TYPE_PUBLIC,
-                        )
-                    }.onSuccess {
-                        WatchToastBus.show(if (next) "已加入公开收藏" else "已取消收藏")
-                    }.onFailure {
-                        bookmarked = !next
-                        WatchToastBus.show("收藏操作失败，请稍后重试")
-                    }
-                },
-            ),
-    ) { {
+            .background(
+                MaterialTheme.colorScheme.surfaceContainerHigh,
+                shape,
+            )
+            .border(
+                if (bookmarked) 1.5.dp else 1.dp,
+                if (bookmarked) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.outlineVariant,
+                shape,
+            )
+            .pointerInput(illust.id) {
+                detectTapGestures(
+                    onTap = { onClick() },
+                    onDoubleTap = {
+                        haptic()
+                        val next = !bookmarked
+                        bookmarked = next
+                        runCatching {
+                            ceui.pixiv.actions.PixivActions
+                                .setIllustBookmark(
+                                    illust,
+                                    next,
+                                    ceui.lisa.utils.Params.TYPE_PUBLIC,
+                                )
+                        }.onSuccess {
+                            WatchToastBus.show(
+                                if (next) "已加入公开收藏"
+                                else "已取消收藏"
+                            )
+                        }.onFailure {
+                            bookmarked = !next
+                            WatchToastBus.show(
+                                "收藏操作失败，请稍后重试"
+                            )
+                        }
+                    },
+                )
+            },
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -291,6 +319,7 @@ fun IllustCard(
             }
         }
     }
+}    }
 }
 
 /** 居中的一行状态文案（加载中 / 空列表 / 失败原因）。 */
