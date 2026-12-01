@@ -236,8 +236,8 @@ fun DetailScreen(
                                         }.onSuccess {
                                             WatchToastBus.show("已加入私人收藏")
                                         }.onFailure {
-                                            WatchToastBus.update(detail.id, prev)
-                                            WatchToastBus.show(\"私人收藏失败，请稍后重试\")
+                                            WatchBookmarkStore.update(detail.id, prev)
+                                            WatchToastBus.show("私人收藏失败，请稍后重试")
                                         }
                                     },
                                 ),
