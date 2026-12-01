@@ -136,6 +136,7 @@ private fun WatchApp() {
                         initialWord = route.word,
                         session = route.session,
                         onOpenDetail = { illust -> push(WatchRoute.Detail(illust)) },
+                        onOpenArtist = { userId -> push(WatchRoute.Artist(userId)) },
                         onBack = pop,
                     )
 
