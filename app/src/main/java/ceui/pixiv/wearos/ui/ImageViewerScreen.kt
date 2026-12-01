@@ -105,7 +105,7 @@ fun ImageViewerScreen(
         if (crownZoomMode) {
             externalScaleDelta += delta
         } else {
-            rotaryAccum += delta
+            rotaryAccum -= delta
             val threshold = 56f
             if (rotaryAccum >= threshold) {
                 rotaryAccum = 0f
