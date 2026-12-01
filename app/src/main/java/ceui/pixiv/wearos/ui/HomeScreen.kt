@@ -82,10 +82,17 @@ enum class RankMode(val label: String, val apiValue: String) {
     MONTH("月榜", "month"),
 }
 
+/** 收藏范围切换（公开 / 私人）。 */
+enum class BookmarkMode(val label: String, val apiValue: String) {
+    PUBLIC("公开", Params.TYPE_PUBLIC),
+    PRIVATE("私人", Params.TYPE_PRIVATE),
+}
+
 /** 首页状态提到 `WatchApp` 里持有，来回切页面时列表不会被重新拉一遍。 */
 class HomeState {
     var source by mutableStateOf(FeedSource.RECOMMEND)
     var rankMode by mutableStateOf(RankMode.DAY)
+    var bookmarkMode by mutableStateOf(BookmarkMode.PUBLIC)
     val feed = IllustFeedState()
 
     /**
@@ -97,6 +104,7 @@ class HomeState {
     /** 上一次真正拉过数据的组合；回到首页时用它判断「要不要重新拉」。 */
     var loadedSource: FeedSource? = null
     var loadedRankMode: RankMode? = null
+    var loadedBookmarkMode: BookmarkMode? = null
 
     /** 当前这一轮加载的 Job：切来源时先取消，避免上一来源的响应迟到写进新列表。 */
     var loadJob: kotlinx.coroutines.Job? = null
@@ -154,7 +162,7 @@ fun HomeScreen(
                 feed.loading = true
                 feed.error = null
                 try {
-                    val page = fetchFirstPage(state.source, state.rankMode)
+                    val page = fetchFirstPage(state.source, state.rankMode, state.bookmarkMode)
                     feed.replace(page.first, page.second)
                 } catch (t: Throwable) {
                     if (t is kotlinx.coroutines.CancellationException) throw t
@@ -166,7 +174,7 @@ fun HomeScreen(
         }
     }
     val loadMore: () -> Unit = {
-        scope.launch { loadFeed(feed, state.source, state.rankMode, reset = false) }
+        scope.launch { loadFeed(feed, state.source, state.rankMode, state.bookmarkMode, reset = false) }
     }
 
     // 下拉刷新有两条路：这条 nestedScroll（主，吃列表上报的未消费位移）+
@@ -239,23 +247,25 @@ fun HomeScreen(
 
     // 回首页不主动刷新：只有换来源、换榜单周期、上次加载失败时才拉。
     // 想手动更新用列表底部的「刷新」，或者下拉。
-    LaunchedEffect(state.source, state.rankMode) {
+    LaunchedEffect(state.source, state.rankMode, state.bookmarkMode) {
         showTopBar = true
         scrollAccum = 0f
         val needsLoad = state.loadedSource != state.source ||
             state.loadedRankMode != state.rankMode ||
+            state.loadedBookmarkMode != state.bookmarkMode ||
             !feed.loadedOnce ||
             feed.error != null
         if (needsLoad) {
             state.loadedSource = state.source
             state.loadedRankMode = state.rankMode
+            state.loadedBookmarkMode = state.bookmarkMode
             state.loadJob?.cancel()
             feed.reset()
             // 换来源 / 换榜单周期 → 回到顶部（只有用户主动切换时才重置）。
             state.scroll.reset()
             scope.launch { runCatching { listState.scrollToItem(0) } }
             state.loadJob = scope.launch {
-                loadFeed(feed, state.source, state.rankMode, reset = true)
+                loadFeed(feed, state.source, state.rankMode, state.bookmarkMode, reset = true)
             }
         }
     }
@@ -297,6 +307,14 @@ fun HomeScreen(
                             RankModeRow(
                                 current = state.rankMode,
                                 onPick = { mode -> state.rankMode = mode },
+                        )
+                    }
+                }
+                if (state.source == FeedSource.BOOKMARK) {
+                    item {
+                        BookmarkModeRow(
+                            current = state.bookmarkMode,
+                            onPick = { mode -> state.bookmarkMode = mode },
                             )
                         }
                     }
@@ -488,11 +506,33 @@ private fun RankModeRow(
     }
 }
 
+@Composable
+private fun BookmarkModeRow(
+    current: BookmarkMode,
+    onPick: (BookmarkMode) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+    ) {
+        BookmarkMode.entries.forEach { mode ->
+            CompactButton(
+                onClick = { onPick(mode) },
+                colors = selectedButtonColors(mode == current),
+                label = { Text(mode.label) },
+            )
+        }
+    }
+}
+
 /** 拉一页数据：`reset` 为真从头拉，否则用游标翻页。 */
 internal suspend fun loadFeed(
     feed: IllustFeedState,
     source: FeedSource,
     rankMode: RankMode = RankMode.DAY,
+    bookmarkMode: BookmarkMode = BookmarkMode.PUBLIC,
     reset: Boolean,
 ) {
     if (reset) {
@@ -505,7 +545,7 @@ internal suspend fun loadFeed(
         feed.loadingMore = true
     }
     try {
-        val page = if (reset) fetchFirstPage(source, rankMode) else fetchNextPage(feed.nextUrl)
+        val page = if (reset) fetchFirstPage(source, rankMode, bookmarkMode) else fetchNextPage(feed.nextUrl)
         if (reset) {
             // 换来源 / 刷新：整页替换。用 append 的话，上一来源迟到的响应会混进来
             // （实测「收藏页的作品出现在排行页」）。
@@ -525,6 +565,7 @@ internal suspend fun loadFeed(
 private suspend fun fetchFirstPage(
     source: FeedSource,
     rankMode: RankMode,
+    bookmarkMode: BookmarkMode,
 ): Pair<List<Illust>, String?> = when (source) {
     FeedSource.RECOMMEND -> {
         val home = Client.appApi.getRecommendedWorksWithRanking("illust")
@@ -544,7 +585,7 @@ private suspend fun fetchFirstPage(
     FeedSource.BOOKMARK -> {
         val page = Client.appApi.getUserBookmarkedIllusts(
             SessionManager.loggedInUid,
-            Params.TYPE_PUBLIC,
+            bookmarkMode.apiValue,
         )
         page.illusts to page.next_url
     }
