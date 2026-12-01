@@ -79,6 +79,18 @@ private fun loadProfiles(): List<MihomoProfile> = runCatching {
         list.add(0, item)
         saveProfiles(list)
     }
+    val curSrc = WatchPrefs.mihomoConfigSource.trim()
+    if (curSrc.isNotEmpty() && !curSrc.startsWith("http") && list.none { it.type == "local" && it.name == curSrc }) {
+        val localItem = MihomoProfile(
+            id = WatchPrefs.mihomoActiveProfileId.ifEmpty { UUID.randomUUID().toString() },
+            type = "local",
+            name = curSrc,
+            updatedAt = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date()),
+        )
+        list.add(0, localItem)
+        WatchPrefs.mihomoActiveProfileId = localItem.id
+        saveProfiles(list)
+    }
     list
 }.getOrDefault(emptyList())
 
@@ -289,13 +301,7 @@ fun ProfileManagerScreen(
                             label = { Text(if (showAddSub) "收起" else "+ 订阅") },
                         )
                         CompactButton(
-                            onClick = {
-                                runCatching {
-                                    localFileLauncher.launch(arrayOf("*/*"))
-                                }.onFailure {
-                                    onOpenSafFallback()
-                                }
-                            },
+                            onClick = { onOpenSafFallback() },
                             label = { Text("+ 本地配置") },
                         )
                     }
