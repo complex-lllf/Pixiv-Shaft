@@ -65,6 +65,13 @@ class IllustListSession {
 class SearchSession {
     val scroll = WatchScrollMemory()
     val feed = IllustFeedState()
+    var searchMode by mutableStateOf(SearchMode.ILLUST)
+    var users by mutableStateOf<List<ceui.loxia.User>>(emptyList())
+    var userNextUrl by mutableStateOf<String?>(null)
+    var userLoading by mutableStateOf(false)
+    var userLoadingMore by mutableStateOf(false)
+    var userError by mutableStateOf<String?>(null)
+    var userFinished by mutableStateOf(false)
     var keyword by mutableStateOf("")
     var target by mutableStateOf(SearchTargetOption.PARTIAL)
     var sort by mutableStateOf(SortOption.NEWEST)
