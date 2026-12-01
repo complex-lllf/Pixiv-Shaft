@@ -144,9 +144,10 @@ jobs:
       - name: Auto bump WearOS version
         env:
           VER_OVERRIDE: ${{ github.event.inputs.version_override }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           python3 - << 'INNER'
-          import glob, os, re, subprocess
+          import glob, json, os, re, subprocess, urllib.request
 
           override = os.environ.get("VER_OVERRIDE", "").strip().lstrip("v")
           if not override:
@@ -155,21 +156,40 @@ jobs:
               if m_msg:
                   override = m_msg.group(1)
 
-          run_num = int(os.environ.get("GITHUB_RUN_NUMBER", "151"))
-          delta = max(0, run_num - 151)
-
           if override and re.match(r'^\d+\.\d+\.\d+-wear\d+$', override):
               ver_name = override
               nums = list(map(int, re.findall(r'\d+', override)))
               ver_code = nums[0] * 100000 + nums[1] * 10000 + nums[2] * 1000 + nums[3]
           else:
-              total_dec = 500 + delta
-              maj = total_dec // 100
-              mino = (total_dec // 10) % 10
-              pat = total_dec % 10
-              wear_n = 8 + delta
-              ver_name = f"{maj}.{mino}.{pat}-wear{wear_n}"
-              ver_code = maj * 100000 + mino * 10000 + pat * 1000 + wear_n
+              repo = os.environ.get("GITHUB_REPOSITORY", "complex-lllf/Pixiv-Shaft")
+              req = urllib.request.Request(
+                  f"https://api.github.com/repos/{repo}/releases?per_page=20",
+                  headers={"Accept": "application/vnd.github+json", "Authorization": f"Bearer {os.environ.get('GH_TOKEN', '')}"}
+              )
+              tags = []
+              try:
+                  with urllib.request.urlopen(req, timeout=10) as resp:
+                      for rel in json.loads(resp.read().decode()):
+                          t = (rel.get("tag_name") or "").strip().lstrip("v")
+                          if re.match(r'^\d+\.\d+\.\d+-wear\d+$', t):
+                              tags.append(t)
+              except Exception:
+                  pass
+
+              if not tags:
+                  ver_name = "5.0.0-wear8"
+                  ver_code = 500008
+              else:
+                  def parse_ver(v):
+                      nums = list(map(int, re.findall(r'\d+', v)))
+                      return (nums[3], nums[0] * 100 + nums[1] * 10 + nums[2], nums)
+                  latest = max(tags, key=parse_ver)
+                  _, dec, nums = parse_ver(latest)
+                  next_dec = dec + 1
+                  next_wear = nums[3] + 1
+                  maj, mino, pat = next_dec // 100, (next_dec // 10) % 10, next_dec % 10
+                  ver_name = f"{maj}.{mino}.{pat}-wear{next_wear}"
+                  ver_code = maj * 100000 + mino * 10000 + pat * 1000 + next_wear
 
           for path in glob.glob("app/build.gradle*"):
               s = open(path, encoding="utf-8").read()
