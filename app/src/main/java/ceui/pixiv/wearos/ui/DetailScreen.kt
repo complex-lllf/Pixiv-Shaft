@@ -86,7 +86,7 @@ fun DetailScreen(
     val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
 
     var detail by remember(illust.id) { mutableStateOf(illust) }
-    var bookmarked by remember(illust.id) { mutableStateOf(illust.isBookmarked) }
+    val bookmarked = WatchBookmarkStore.isBookmarked(detail)
     var followed by remember(illust.id) { mutableStateOf(illust.user?.is_followed == true) }
     var saving by remember(illust.id) { mutableStateOf(false) }
     val tags = remember(detail.id) { detail.tags?.mapNotNull { it?.name }?.take(6).orEmpty() }
@@ -98,7 +98,7 @@ fun DetailScreen(
                 response.illust?.let { full ->
                     detail = full
                     ceui.pixiv.wearos.WatchPrefs.recordBrowseHistory(full)
-                    bookmarked = full.isBookmarked
+                    WatchBookmarkStore.update(full.id, full.isBookmarked)
                     followed = full.user?.is_followed == true
                 }
             }
@@ -216,13 +216,13 @@ fun DetailScreen(
                                 .combinedClickable(
                                     onClick = {
                                         val next = !bookmarked
-                                        bookmarked = next
+                                        WatchBookmarkStore.update(detail.id, next)
                                         runCatching {
-                                            PixivActions.setIllustBookmark(detail, next, Params.TYPE_PUBLIC)
+                                            PixivActions.setIllustBookmark(detail.copy(is_bookmarked = !next), next, Params.TYPE_PUBLIC)
                                         }.onSuccess {
                                             WatchToastBus.show(if (next) "已加入公开收藏" else "已取消收藏")
                                         }.onFailure {
-                                            bookmarked = !next
+                                            WatchBookmarkStore.update(detail.id, !next)
                                             WatchToastBus.show("操作失败，请检查网络连接")
                                         }
                                     },
