@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -165,26 +166,34 @@ fun ImageViewerScreen(
                 } else {
                     standardPages[index]
                 }
-                ZoomablePage(
-                    model = model,
-                    targetSize = if (useHd) 2048 else 1024,
-                    isActivePage = index == currentPage,
-                    resetSignal = if (index == currentPage) resetSignal else 0,
-                    externalScaleDelta = if (index == currentPage) externalScaleDelta else 0f,
-                    onConsumeScaleDelta = { externalScaleDelta = 0f },
-                    onCornerSnapHaptic = haptic,
-                    onPagerScrollAllowedChanged = { allowed ->
-                        if (index == currentPage) {
-                            pagerScrollEnabled = allowed
-                        }
-                    },
-                    onZoomedStateChanged = { zoomed ->
-                        if (index == currentPage) {
-                            isCurrentZoomed = zoomed
-                        }
-                    },
-                    onSingleTap = { showChrome = !showChrome },
-                )
+                if (illust.isGif() && index == 0) {
+                    UgoiraPlayerPage(
+                        illust = illust,
+                        fallbackModel = model,
+                        onSingleTap = { showChrome = !showChrome },
+                    )
+                } else {
+                    ZoomablePage(
+                        model = model,
+                        targetSize = if (useHd) 2048 else 1024,
+                        isActivePage = index == currentPage,
+                        resetSignal = if (index == currentPage) resetSignal else 0,
+                        externalScaleDelta = if (index == currentPage) externalScaleDelta else 0f,
+                        onConsumeScaleDelta = { externalScaleDelta = 0f },
+                        onCornerSnapHaptic = haptic,
+                        onPagerScrollAllowedChanged = { allowed ->
+                            if (index == currentPage) {
+                                pagerScrollEnabled = allowed
+                            }
+                        },
+                        onZoomedStateChanged = { zoomed ->
+                            if (index == currentPage) {
+                                isCurrentZoomed = zoomed
+                            }
+                        },
+                        onSingleTap = { showChrome = !showChrome },
+                    )
+                }
             }
 
             AnimatedVisibility(
@@ -637,4 +646,137 @@ private fun clampOffset(offset: Offset, scale: Float, box: IntSize, img: IntSize
         x = offset.x.coerceIn(-maxX, maxX),
         y = offset.y.coerceIn(-maxY, maxY),
     )
+}
+
+@Composable
+private fun UgoiraPlayerPage(
+    illust: Illust,
+    fallbackModel: Any?,
+    onSingleTap: () -> Unit,
+) {
+    val context = LocalContext.current
+    var frames by remember(illust.id) { mutableStateOf<List<Pair<android.graphics.Bitmap, Long>>>(emptyList()) }
+    var frameIndex by remember(illust.id) { mutableIntStateOf(0) }
+    var playing by remember(illust.id) { mutableStateOf(true) }
+    var loadingZip by remember(illust.id) { mutableStateOf(true) }
+
+    LaunchedEffect(illust.id) {
+        loadingZip = true
+        val decoded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val meta = ceui.pixiv.services.Client.appApi.getGifPackage(illust.id).ugoira_metadata
+                    ?: return@runCatching emptyList()
+                val zipUrl = meta.zip_urls?.medium ?: return@runCatching emptyList()
+                val frameSpecs = meta.frames.orEmpty()
+                if (frameSpecs.isEmpty()) return@runCatching emptyList()
+
+                val rootDir = java.io.File(context.cacheDir, "wear_ugoira/${illust.id}")
+                if (!rootDir.exists()) rootDir.mkdirs()
+
+                val needExtract = frameSpecs.any { !java.io.File(rootDir, it.file).exists() }
+                if (needExtract) {
+                    val clientBuilder = okhttp3.OkHttpClient.Builder()
+                        .protocols(java.util.Collections.singletonList(okhttp3.Protocol.HTTP_1_1))
+                    ceui.pixiv.wearos.WatchLocalProxy.applyTo(clientBuilder)
+                    val req = okhttp3.Request.Builder()
+                        .url(zipUrl)
+                        .header("Referer", "https://app-api.pixiv.net/")
+                        .build()
+                    clientBuilder.build().newCall(req).execute().use { resp ->
+                        if (!resp.isSuccessful) return@runCatching emptyList()
+                        val bodyStream = resp.body?.byteStream() ?: return@runCatching emptyList()
+                        java.util.zip.ZipInputStream(java.io.BufferedInputStream(bodyStream)).use { zis ->
+                            var entry = zis.nextEntry
+                            while (entry != null) {
+                                if (!entry.isDirectory) {
+                                    val outFile = java.io.File(rootDir, java.io.File(entry.name).name)
+                                    java.io.FileOutputStream(outFile).use { fos ->
+                                        zis.copyTo(fos)
+                                    }
+                                }
+                                zis.closeEntry()
+                                entry = zis.nextEntry
+                            }
+                        }
+                    }
+                }
+
+                frameSpecs.mapNotNull { spec ->
+                    val f = java.io.File(rootDir, spec.file)
+                    if (!f.exists()) return@mapNotNull null
+                    val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = 1 }
+                    val bmp = android.graphics.BitmapFactory.decodeFile(f.absolutePath, opts) ?: return@mapNotNull null
+                    bmp to spec.delay.toLong().coerceAtLeast(16L)
+                }
+            }.getOrDefault(emptyList())
+        }
+        frames = decoded
+        loadingZip = false
+    }
+
+    LaunchedEffect(frames, playing) {
+        if (frames.size > 1 && playing) {
+            while (true) {
+                val idx = frameIndex % frames.size
+                delay(frames[idx].second)
+                frameIndex = (idx + 1) % frames.size
+            }
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) {
+                if (frames.size > 1) {
+                    playing = !playing
+                }
+                onSingleTap()
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (frames.isNotEmpty()) {
+            val currentBmp = frames[frameIndex % frames.size].first
+            androidx.compose.foundation.Image(
+                bitmap = currentBmp.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize(),
+            )
+            if (!playing) {
+                Text(
+                    text = "动图已暂停 · 点击继续",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 14.dp)
+                        .background(Color.Black.copy(alpha = 0.65f), CircleShape)
+                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                )
+            }
+        } else {
+            WatchImage(
+                model = fallbackModel,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Fit,
+                targetSize = 1024,
+            )
+            if (loadingZip) {
+                Text(
+                    text = "正在加载动图帧序列…",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 14.dp)
+                        .background(Color.Black.copy(alpha = 0.65f), CircleShape)
+                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                )
+            }
+        }
+    }
 }

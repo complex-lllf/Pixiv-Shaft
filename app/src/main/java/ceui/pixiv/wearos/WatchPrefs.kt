@@ -2,6 +2,8 @@ package ceui.pixiv.wearos
 
 import ceui.lisa.utils.GlideUtil
 import ceui.pixiv.api.model.Illust
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
 import com.tencent.mmkv.MMKV
 
 /**
@@ -16,7 +18,11 @@ object WatchPrefs {
     private const val KEY_HIDE_R18 = "watch_hide_r18"
     private const val KEY_SEARCH_HISTORY = "watch_search_history"
     private const val KEY_VIEWER_CROWN_ZOOM = "watch_viewer_crown_zoom"
+    private const val KEY_BROWSE_HISTORY = "watch_browse_history_json"
+    private const val KEY_MUTED_TAGS = "watch_muted_tags"
     private const val MAX_HISTORY = 8
+    private const val MAX_BROWSE_HISTORY = 100
+    private val gson = Gson()
 
     private val store: MMKV get() = MMKV.defaultMMKV()
 
@@ -67,4 +73,48 @@ object WatchPrefs {
 
     /** 是否应该把这条作品从列表里过滤掉（目前只有 R-18 一条规则）。 */
     fun shouldHide(illust: Illust): Boolean = hideR18 && illust.isR18File()
+
+    /** 屏蔽标签列表（换行分隔） */
+    fun mutedTags(): List<String> =
+        runCatching { store.decodeString(KEY_MUTED_TAGS, "") }
+            .getOrNull()
+            .orEmpty()
+            .split('\n')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+
+    fun addMutedTag(tag: String): List<String> {
+        val t = tag.trim()
+        val cur = mutedTags()
+        if (t.isEmpty() || cur.any { it.equals(t, ignoreCase = true) }) return cur
+        val next = listOf(t) + cur
+        runCatching { store.encode(KEY_MUTED_TAGS, next.joinToString("\n")) }
+        return next
+    }
+
+    fun removeMutedTag(tag: String): List<String> {
+        val next = mutedTags().filterNot { it.equals(tag, ignoreCase = true) }
+        runCatching { store.encode(KEY_MUTED_TAGS, next.joinToString("\n")) }
+        return next
+    }
+
+    /** 浏览历史（最近 100 条 Illust JSON） */
+    fun browseHistory(): List<Illust> = runCatching {
+        val raw = store.decodeString(KEY_BROWSE_HISTORY, "[]").orEmpty().ifEmpty { "[]" }
+        val type = object : TypeToken<List<Illust>>() {}.type
+        gson.fromJson<List<Illust>>(raw, type).orEmpty()
+    }.getOrDefault(emptyList())
+
+    fun recordBrowseHistory(illust: Illust) {
+        if (illust.id <= 0L) return
+        runCatching {
+            val next = (listOf(illust) + browseHistory().filterNot { it.id == illust.id })
+                .take(MAX_BROWSE_HISTORY)
+            store.encode(KEY_BROWSE_HISTORY, gson.toJson(next))
+        }
+    }
+
+    fun clearBrowseHistory() {
+        runCatching { store.encode(KEY_BROWSE_HISTORY, "[]") }
+    }
 }

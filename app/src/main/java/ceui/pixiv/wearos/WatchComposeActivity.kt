@@ -21,6 +21,7 @@ import ceui.pixiv.wearos.ui.ArtistScreen
 import ceui.pixiv.wearos.ui.DetailScreen
 import ceui.pixiv.wearos.ui.FeedSource
 import ceui.pixiv.wearos.ui.FollowingUsersScreen
+import ceui.pixiv.wearos.ui.HistoryScreen
 import ceui.pixiv.wearos.ui.HomeScreen
 import ceui.pixiv.wearos.ui.HomeState
 import ceui.pixiv.wearos.ui.IllustListSession
@@ -65,6 +66,7 @@ sealed interface WatchRoute {
     data class Detail(val illust: Illust) : WatchRoute
     data class Viewer(val illust: Illust) : WatchRoute
     data object Profile : WatchRoute
+    data object History : WatchRoute
     data object Settings : WatchRoute
     data class FollowingUsers(val session: UserListSession = UserListSession()) : WatchRoute
     data class Artist(
@@ -149,6 +151,7 @@ private fun WatchApp() {
                             backToHome()
                         },
                         onOpenFollowingUsers = { push(WatchRoute.FollowingUsers()) },
+                        onOpenHistory = { push(WatchRoute.History) },
                         onOpenSettings = { push(WatchRoute.Settings) },
                         onLoggedOut = {
                             homeState.feed.reset()
@@ -156,6 +159,11 @@ private fun WatchApp() {
                             backToHome()
                             loggedIn = false
                         },
+                        onBack = pop,
+                    )
+
+                    WatchRoute.History -> HistoryScreen(
+                        onOpenDetail = { illust -> push(WatchRoute.Detail(illust)) },
                         onBack = pop,
                     )
 
