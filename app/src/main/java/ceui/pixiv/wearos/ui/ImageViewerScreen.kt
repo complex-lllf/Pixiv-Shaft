@@ -664,23 +664,53 @@ private fun UgoiraPlayerPage(
         loadingZip = true
         val decoded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching {
-                val meta = ceui.pixiv.services.Client.appApi.getGifPackage(illust.id).ugoira_metadata
+                val meta = ceui.pixiv.api.Client.appApi.getGifPackage(illust.id).ugoira_metadata
                     ?: return@runCatching emptyList()
                 val zipUrl = meta.zip_urls?.medium ?: return@runCatching emptyList()
                 val frameSpecs = meta.frames.orEmpty()
-                if (frameSpecs.isEmpty()) return@runCatching emptyList()
+
+                val parsedSpecs: List<Pair<String, Long>> = frameSpecs.mapNotNull { spec ->
+                    if (spec == null) return@mapNotNull null
+                    val cls = spec.javaClass
+                    val fileName = runCatching {
+                        cls.getMethod("getFile").invoke(spec) as? String
+                    }.getOrNull() ?: runCatching {
+                        cls.getField("file").get(spec) as? String
+                    }.getOrNull() ?: runCatching {
+                        cls.getDeclaredField("file").apply { isAccessible = true }.get(spec) as? String
+                    }.getOrNull()
+
+                    val delayMs = runCatching {
+                        (cls.getMethod("getDelay").invoke(spec) as? Number)?.toLong()
+                    }.getOrNull() ?: runCatching {
+                        (cls.getField("delay").get(spec) as? Number)?.toLong()
+                    }.getOrNull() ?: runCatching {
+                        cls.getDeclaredField("delay").apply { isAccessible = true }.get(spec) as? Number)?.toLong()
+                    }.getOrNull() ?: 60L
+
+                    if (!fileName.isNullOrBlank()) {
+                        java.io.File(fileName).name to delayMs.coerceAtLeast(16L)
+                    } else {
+                        null
+                    }
+                }
 
                 val rootDir = java.io.File(context.cacheDir, "wear_ugoira/${illust.id}")
                 if (!rootDir.exists()) rootDir.mkdirs()
 
-                val needExtract = frameSpecs.any { !java.io.File(rootDir, it.file).exists() }
+                val needExtract = if (parsedSpecs.isNotEmpty()) {
+                    parsedSpecs.any { !java.io.File(rootDir, it.first).exists() }
+                } else {
+                    rootDir.listFiles().isNullOrEmpty()
+                }
+
                 if (needExtract) {
                     val clientBuilder = okhttp3.OkHttpClient.Builder()
                         .protocols(java.util.Collections.singletonList(okhttp3.Protocol.HTTP_1_1))
-                    ceui.pixiv.wearos.WatchLocalProxy.applyTo(clientBuilder)
+                    ceui.pixiv.wearos.WatchLocalProxy.proxyOrNull()?.let { clientBuilder.proxy(it) }
                     val req = okhttp3.Request.Builder()
                         .url(zipUrl)
-                        .header("Referer", "https://app-api.pixiv.net/")
+                        .addHeader("Referer", "https://www.pixiv.net/")
                         .build()
                     clientBuilder.build().newCall(req).execute().use { resp ->
                         if (!resp.isSuccessful) return@runCatching emptyList()
@@ -701,12 +731,21 @@ private fun UgoiraPlayerPage(
                     }
                 }
 
-                frameSpecs.mapNotNull { spec ->
-                    val f = java.io.File(rootDir, spec.file)
+                val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = 1 }
+                val orderedFrames: List<Pair<java.io.File, Long>> = if (parsedSpecs.isNotEmpty()) {
+                    parsedSpecs.map { (name, d) -> java.io.File(rootDir, name) to d }
+                } else {
+                    rootDir.listFiles()
+                        ?.filter { it.isFile }
+                        ?.sortedBy { it.name }
+                        ?.map { it to 60L }
+                        .orEmpty()
+                }
+
+                orderedFrames.mapNotNull { (f, d) ->
                     if (!f.exists()) return@mapNotNull null
-                    val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = 1 }
                     val bmp = android.graphics.BitmapFactory.decodeFile(f.absolutePath, opts) ?: return@mapNotNull null
-                    bmp to spec.delay.toLong().coerceAtLeast(16L)
+                    bmp to d
                 }
             }.getOrDefault(emptyList())
         }
