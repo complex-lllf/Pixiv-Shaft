@@ -156,7 +156,7 @@ fun SearchScreen(
                     session.userLoadingMore = true
                     try {
                         val page = Client.appApi.getNextSimpleUser(next)
-                        val more = page.user_previews.orEmpty().mapNotNull { it.user }
+                        val more = page.users.orEmpty()
                         session.users = (session.users + more).distinctBy { it.id }
                         session.userNextUrl = page.next_url
                         session.userFinished = page.next_url.isNullOrBlank() || more.isEmpty()
