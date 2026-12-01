@@ -19,11 +19,17 @@ on:
     # 顶掉（concurrency.cancel-in-progress）是最冤的「构建被取消」。
     paths-ignore:
       - '**.md'
+      - '**.yml'
+      - '**.yaml'
       - 'docs/**'
       - 'README/**'
-      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/**'
   workflow_dispatch:
     inputs:
+      version_override:
+        description: '可选特殊版本号（留空则自动递增十进制小版本与 wear-x，如 5.1.0-wear10）'
+        type: string
+        default: ''
       build_type:
         description: '构建类型：release（默认）/ debug / both'
         type: choice
@@ -136,24 +142,41 @@ jobs:
           curl -fL --retry 3 --retry-delay 2 -o app/src/main/assets/mihomo/geosite.dat "${base}/geosite.dat"
           ls -l app/src/main/assets/mihomo/
       - name: Auto bump WearOS version
+        env:
+          VER_OVERRIDE: ${{ github.event.inputs.version_override }}
         run: |
           python3 - << 'INNER'
-          import glob, os, re
-          ref_type = os.environ.get("GITHUB_REF_TYPE", "")
-          ref_name = os.environ.get("GITHUB_REF_NAME", "")
-          run_num = int(os.environ.get("GITHUB_RUN_NUMBER", "1"))
+          import glob, os, re, subprocess
+
+          override = os.environ.get("VER_OVERRIDE", "").strip().lstrip("v")
+          if not override:
+              msg = subprocess.check_output(["git", "log", "-1", "--pretty=%B"], text=True)
+              m_msg = re.search(r'\[ver:v?([0-9]+\.[0-9]+\.[0-9]+-wear[0-9]+)\]', msg)
+              if m_msg:
+                  override = m_msg.group(1)
+
+          run_num = int(os.environ.get("GITHUB_RUN_NUMBER", "151"))
+          delta = max(0, run_num - 151)
+
+          if override and re.match(r'^\d+\.\d+\.\d+-wear\d+$', override):
+              ver_name = override
+              nums = list(map(int, re.findall(r'\d+', override)))
+              ver_code = nums[0] * 100000 + nums[1] * 10000 + nums[2] * 1000 + nums[3]
+          else:
+              total_dec = 500 + delta
+              maj = total_dec // 100
+              mino = (total_dec // 10) % 10
+              pat = total_dec % 10
+              wear_n = 8 + delta
+              ver_name = f"{maj}.{mino}.{pat}-wear{wear_n}"
+              ver_code = maj * 100000 + mino * 10000 + pat * 1000 + wear_n
+
           for path in glob.glob("app/build.gradle*"):
               s = open(path, encoding="utf-8").read()
-              if ref_type == "tag" and ref_name.startswith("v"):
-                  ver_name = ref_name[1:]
-              else:
-                  m = re.search(r'versionName\s*=?\s*["\']([^"\']+)', s)
-                  base = m.group(1).split("+")[0] if m else "4.9.11-wear5"
-                  ver_name = f"{base}+b{run_num}"
               s = re.sub(r'(versionName\s*=?\s*["\'])[^"\']+(["\'])', lambda m: m.group(1) + ver_name + m.group(2), s)
-              s = re.sub(r'(versionCode\s*=?\s*)(\d+)', lambda m: m.group(1) + str(491100 + run_num), s, count=1)
+              s = re.sub(r'(versionCode\s*=?\s*)(\d+)', lambda m: m.group(1) + str(ver_code), s, count=1)
               open(path, "w", encoding="utf-8").write(s)
-              print(f"Auto version -> {ver_name} (code {491100 + run_num})")
+              print(f"Auto version -> {ver_name} (code {ver_code})")
           INNER
 
       - name: Assemble release
