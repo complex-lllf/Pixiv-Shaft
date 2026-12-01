@@ -372,7 +372,7 @@ fun ProfileManagerScreen(
                 if (profiles.isNotEmpty()) {
                     item {
                         Text(
-                            text = "全部配置（点击切换，独立缓存不丢失）",
+                            text = "全部配置",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(start = 16.dp, top = 4.dp),

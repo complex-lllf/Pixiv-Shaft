@@ -154,9 +154,8 @@ fun SettingsScreen(
                         onClick = onOpenProfileManager,
                         modifier = Modifier.fillMaxWidth(),
                         label = {
-                            val activeLabel = configName.ifEmpty { "点击添加订阅或本地 YAML" }
                             Text(
-                                text = "配置管理（$activeLabel）",
+                                text = "配置管理",
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )

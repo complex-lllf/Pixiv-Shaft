@@ -499,6 +499,12 @@ object WatchMihomo {
     /** 判断某条配置的独立缓存文件是否已存在（切换时可直接复用，无需重复下载） */
     fun hasCachedProfile(context: Context, profileId: String): Boolean {
         val f = profileCacheFile(context, profileId)
+        if ((!f.exists() || f.length() == 0L) && profileId == WatchPrefs.mihomoActiveProfileId) {
+            val mainCfg = java.io.File(java.io.File(context.filesDir, "mihomo"), "config.yaml")
+            if (mainCfg.exists() && mainCfg.length() > 0L) {
+                runCatching { mainCfg.copyTo(f, overwrite = true) }
+            }
+        }
         return f.exists() && f.length() > 0L
     }
 
