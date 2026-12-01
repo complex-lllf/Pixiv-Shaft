@@ -136,10 +136,12 @@ fun IllustCard(
     val haptic = rememberRefreshHaptic()
     val shape = RoundedCornerShape(16.dp)
     var bookmarked by remember(illust.id, illust.isBookmarked) { mutableStateOf(illust.isBookmarked) }
-    Card(
-        onClick = onClick,
+    Box(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh, shape)
+            .border(if (bookmarked) 1.5.dp else 1.dp, if (bookmarked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, shape)
             .combinedClickable(
                 onClick = onClick,
                 onDoubleClick = {
@@ -160,15 +162,7 @@ fun IllustCard(
                     }
                 },
             ),
-        border = BorderStroke(
-            width = if (bookmarked) 1.5.dp else 1.dp,
-            color = if (bookmarked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-        ),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ),
-        contentPadding = PaddingValues(0.dp),
-    ) {
+    ) { {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
