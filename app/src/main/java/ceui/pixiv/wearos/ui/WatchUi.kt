@@ -1,4 +1,6 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package ceui.pixiv.wearos.ui
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.combinedClickable
 
 import androidx.compose.foundation.BorderStroke

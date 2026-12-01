@@ -685,7 +685,7 @@ private fun UgoiraPlayerPage(
                     }.getOrNull() ?: runCatching {
                         (cls.getField("delay").get(spec) as? Number)?.toLong()
                     }.getOrNull() ?: runCatching {
-                        (cls.getDeclaredField("delay").apply { isAccessible = true }.get(spec) as? Number)?.toLong()
+                        ((cls.getDeclaredField("delay").apply { isAccessible = true }.get(spec) as? Number)?.toLong()
                     }.getOrNull() ?: 60L
 
                     if (!fileName.isNullOrBlank()) {
@@ -707,7 +707,7 @@ private fun UgoiraPlayerPage(
                 if (needExtract) {
                     val clientBuilder = okhttp3.OkHttpClient.Builder()
                         .protocols(java.util.Collections.singletonList(okhttp3.Protocol.HTTP_1_1))
-                    ceui.pixiv.wearos.WatchLocalProxy.proxyOrNull()?.let { clientBuilder.proxy(it) }
+                    runCatching { Class.forName("ceui.pixiv.wearos.WatchLocalProxy").getMethod("proxyOrNull").invoke(null) as? java.net.Proxy }.getOrNull()?.let { clientBuilder.proxy(it) }
                     val req = okhttp3.Request.Builder()
                         .url(zipUrl)
                         .addHeader("Referer", "https://www.pixiv.net/")
