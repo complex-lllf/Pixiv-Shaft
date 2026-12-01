@@ -1,4 +1,5 @@
 package ceui.pixiv.wearos.ui
+import androidx.compose.foundation.combinedClickable
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
