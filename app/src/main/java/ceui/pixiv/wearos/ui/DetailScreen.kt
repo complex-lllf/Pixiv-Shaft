@@ -228,13 +228,16 @@ fun DetailScreen(
                                     },
                                     onLongClick = {
                                         haptic()
-                                        bookmarked = true
+                                        val prev = bookmarked
+
+                                        WatchBookmarkStore.update(detail.id, true)
                                         runCatching {
-                                            PixivActions.setIllustBookmark(detail, true, Params.TYPE_PRIVATE)
+                                            PixivActions.setIllustBookmark(detail.copy(is_bookmarked = false), true, Params.TYPE_PRIVATE)
                                         }.onSuccess {
                                             WatchToastBus.show("已加入私人收藏")
                                         }.onFailure {
-                                            WatchToastBus.show("私人收藏失败，请稍后重试")
+                                            WatchToastBus.update(detail.id, prev)
+                                            WatchToastBus.show(\"私人收藏失败，请稍后重试\")
                                         }
                                     },
                                 ),
