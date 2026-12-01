@@ -103,7 +103,7 @@ fun ImageViewerScreen(
 
     val handleCrownDelta: (Float) -> Unit = { delta ->
         if (crownZoomMode) {
-            externalScaleDelta += delta
+            externalScaleDelta -= delta
         } else {
             rotaryAccum -= delta
             val threshold = 56f
