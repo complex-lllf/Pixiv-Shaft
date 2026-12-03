@@ -40,6 +40,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun SettingsScreen(
     onReLogin: () -> Unit,
+    onOpenAccountSwitcher: () -> Unit = {},
     onBack: () -> Unit,
 ) {
     val listState = rememberScalingLazyListState()
@@ -263,6 +264,13 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodyExtraSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 24.dp),
+                    )
+                }
+                item {
+                    CompactButton(
+                        onClick = onOpenAccountSwitcher,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("切换账号") },
                     )
                 }
                 item {

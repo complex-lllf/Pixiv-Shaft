@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +41,7 @@ fun ProfileScreen(
     onOpenBookmarks: () -> Unit,
     onOpenFollowingUsers: () -> Unit,
     onOpenHistory: () -> Unit = {},
+    onOpenAccountSwitcher: () -> Unit = {},
     onOpenSettings: () -> Unit,
     onLoggedOut: () -> Unit,
     onBack: () -> Unit,
@@ -112,6 +114,14 @@ fun ProfileScreen(
                         modifier = Modifier.fillMaxWidth(),
                         icon = { Icon(Icons.Filled.History, contentDescription = null) },
                         label = { Text("浏览历史") },
+                    )
+                }
+                item {
+                    CompactButton(
+                        onClick = onOpenAccountSwitcher,
+                        modifier = Modifier.fillMaxWidth(),
+                        icon = { Icon(Icons.Filled.SwapHoriz, contentDescription = null) },
+                        label = { Text("切换账号") },
                     )
                 }
                 item {

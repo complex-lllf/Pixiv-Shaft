@@ -33,6 +33,8 @@ import ceui.pixiv.wearos.ui.SearchScreen
 import ceui.pixiv.wearos.ui.SearchSession
 import ceui.pixiv.wearos.ui.SeriesScreen
 import ceui.pixiv.wearos.ui.SettingsScreen
+import ceui.pixiv.wearos.ui.AccountSwitcherScreen
+import ceui.pixiv.wearos.ui.ProfileManagerScreen
 import ceui.pixiv.wearos.ui.UserListSession
 import ceui.pixiv.wearos.ui.WatchAppTheme
 import ceui.pixiv.wearos.ui.WatchToastBus
@@ -68,6 +70,11 @@ sealed interface WatchRoute {
     data object Profile : WatchRoute
     data object History : WatchRoute
     data object Settings : WatchRoute
+    data object MihomoNodes : WatchRoute
+    data object FilePicker : WatchRoute
+    data object ProfileManager : WatchRoute
+    data object AccountSwitcher : WatchRoute
+    data object AddAccount : WatchRoute
     data class FollowingUsers(val session: UserListSession = UserListSession()) : WatchRoute
     data class Artist(
         val userId: Long,
@@ -152,6 +159,7 @@ private fun WatchApp() {
                         },
                         onOpenFollowingUsers = { push(WatchRoute.FollowingUsers()) },
                         onOpenHistory = { push(WatchRoute.History) },
+                        onOpenAccountSwitcher = { push(WatchRoute.AccountSwitcher) },
                         onOpenSettings = { push(WatchRoute.Settings) },
                         onLoggedOut = {
                             homeState.feed.reset()
@@ -175,6 +183,42 @@ private fun WatchApp() {
                             backToHome()
                             loggedIn = false
                         },
+                    WatchRoute.Settings -> SettingsScreen(
+                        onReLogin = {
+                            SessionManager.updateSession(null)
+                            homeState.feed.reset()
+                            homeState.source = FeedSource.RECOMMEND
+                            backToHome()
+                            loggedIn = false
+                        },
+                        onOpenAccountSwitcher = { push(WatchRoute.AccountSwitcher) },
+                        onBack = pop,
+                    )
+
+                    WatchRoute.AccountSwitcher -> AccountSwitcherScreen(
+                        onAccountSwitched = {
+                            homeState.feed.reset()
+                            homeState.source = FeedSource.RECOMMEND
+                            backToHome()
+                        },
+                        onAddAccount = { push(WatchRoute.AddAccount) },
+                        onAllLoggedOut = {
+                            homeState.feed.reset()
+                            homeState.source = FeedSource.RECOMMEND
+                            backToHome()
+                            loggedIn = false
+                        },
+                        onBack = pop,
+                    )
+
+                    WatchRoute.AddAccount -> LoginScreen(
+                        onLoggedIn = {
+                            homeState.feed.reset()
+                            homeState.source = FeedSource.RECOMMEND
+                            backToHome()
+                        },
+                        onCancel = pop,
+                    )
                         onBack = pop,
                     )
 
