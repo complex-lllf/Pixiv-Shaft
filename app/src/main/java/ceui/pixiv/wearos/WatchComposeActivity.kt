@@ -213,14 +213,6 @@ private fun WatchApp() {
                         onCancel = pop,
                     )
 
-
-                        onPicked = { pop() },
-                        onBack = pop,
-                    )
-
-                        onBack = pop,
-                    )
-
                     is WatchRoute.FollowingUsers -> FollowingUsersScreen(
                         session = route.session,
                         onOpenArtist = { userId -> push(WatchRoute.Artist(userId)) },
