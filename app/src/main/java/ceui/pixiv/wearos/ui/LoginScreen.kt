@@ -42,7 +42,7 @@ import kotlinx.coroutines.withContext
  * 也就是旧登录页那条（token 自动刷新、账号表落库、埋点全在里面）。
  */
 @Composable
-fun LoginScreen(onLoggedIn: () -> Unit) {
+fun LoginScreen(onLoggedIn: () -> Unit, onCancel: (() -> Unit)? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -144,6 +144,14 @@ fun LoginScreen(onLoggedIn: () -> Unit) {
                 Text("浏览器登录")
             }
 
+            if (onCancel != null) {
+                OutlinedButton(
+                    onClick = onCancel,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("取消返回")
+                }
+            }
             message?.let { text ->
                 Text(
                     text = text,
