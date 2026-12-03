@@ -65,7 +65,8 @@ private suspend fun loadSavedAccounts(): List<SavedAccountItem> = withContext(Di
     val dao = AppDatabase.getAppDatabase(ctx).downloadDao()
     val gson = Shaft.sGson ?: Gson()
     val current = Local.getUser()
-    if (current?.user != null && current.user.id > 0L && dao.getUserByUid(current.user.id) == null) {
+    val currentUser = current?.user
+    if (currentUser != null && currentUser.id > 0L && dao.getUserByUid(currentUser.id) == null) {
         Local.persistLoggedInUser(current)
     }
     val fmt = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
@@ -154,14 +155,7 @@ fun AccountSwitcherScreen(
                                 switchingUid = item.uid
                                 scope.launch {
                                     withContext(Dispatchers.IO) {
-                                        item.account.user?.set_login(true)
-                                        Local.saveUser(item.account)
-                                        val updated = UserEntity().apply {
-                                            userID = item.uid
-                                            userGson = (Shaft.sGson ?: Gson()).toJson(item.account)
-                                            loginTime = System.currentTimeMillis()
-                                        }
-                                        AppDatabase.getAppDatabase(Shaft.getContext()).downloadDao().insertUser(updated)
+                                        Local.persistLoggedInUser(item.account)
                                     }
                                     WatchToastBus.show("已切换至 ${item.name}")
                                     switchingUid = null
@@ -252,8 +246,7 @@ fun AccountSwitcherScreen(
                                                     val fallback = remaining.firstOrNull()
                                                     if (fallback != null) {
                                                         withContext(Dispatchers.IO) {
-                                                            fallback.account.user?.set_login(true)
-                                                            Local.saveUser(fallback.account)
+                                                            Local.persistLoggedInUser(fallback.account)
                                                         }
                                                         WatchToastBus.show("已自动切至 ${fallback.name}")
                                                         onAccountSwitched()
