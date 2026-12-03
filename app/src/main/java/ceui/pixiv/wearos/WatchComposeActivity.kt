@@ -34,7 +34,6 @@ import ceui.pixiv.wearos.ui.SearchSession
 import ceui.pixiv.wearos.ui.SeriesScreen
 import ceui.pixiv.wearos.ui.SettingsScreen
 import ceui.pixiv.wearos.ui.AccountSwitcherScreen
-import ceui.pixiv.wearos.ui.ProfileManagerScreen
 import ceui.pixiv.wearos.ui.UserListSession
 import ceui.pixiv.wearos.ui.WatchAppTheme
 import ceui.pixiv.wearos.ui.WatchToastBus
@@ -70,9 +69,6 @@ sealed interface WatchRoute {
     data object Profile : WatchRoute
     data object History : WatchRoute
     data object Settings : WatchRoute
-    data object MihomoNodes : WatchRoute
-    data object FilePicker : WatchRoute
-    data object ProfileManager : WatchRoute
     data object AccountSwitcher : WatchRoute
     data object AddAccount : WatchRoute
     data class FollowingUsers(val session: UserListSession = UserListSession()) : WatchRoute
@@ -175,22 +171,6 @@ private fun WatchApp() {
                         onBack = pop,
                     )
 
-                    WatchRoute.Settings -> SettingsScreen(
-                        onReLogin = {
-                            SessionManager.updateSession(null)
-                            homeState.feed.reset()
-                            homeState.source = FeedSource.RECOMMEND
-                            backToHome()
-                            loggedIn = false
-                        },
-                    WatchRoute.Settings -> SettingsScreen(
-                        onReLogin = {
-                            SessionManager.updateSession(null)
-                            homeState.feed.reset()
-                            homeState.source = FeedSource.RECOMMEND
-                            backToHome()
-                            loggedIn = false
-                        },
                         onOpenAccountSwitcher = { push(WatchRoute.AccountSwitcher) },
                         onBack = pop,
                     )
@@ -218,8 +198,6 @@ private fun WatchApp() {
                             backToHome()
                         },
                         onCancel = pop,
-                    )
-                        onBack = pop,
                     )
 
                     is WatchRoute.FollowingUsers -> FollowingUsersScreen(
