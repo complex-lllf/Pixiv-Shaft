@@ -93,6 +93,11 @@ private fun WatchApp() {
     val homeState = remember { HomeState() }
     val toastState = WatchToastBus.state
 
+    // 上次启动的内核可能还在跑（App 重启不影响子进程），开屏探一次控制口。
+    // 注意：这里**不要**自动关掉代理开关 —— 探活只是刷新 UI 状态；
+    // 代理是否真的挂上由 WatchLocalProxy.proxyOrNull() 的端口探测决定（探不到就跳过代理走直连）。
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+    }
 
     WatchAppTheme {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -171,6 +176,14 @@ private fun WatchApp() {
                         onBack = pop,
                     )
 
+                    WatchRoute.Settings -> SettingsScreen(
+                        onReLogin = {
+                            SessionManager.updateSession(null)
+                            homeState.feed.reset()
+                            homeState.source = FeedSource.RECOMMEND
+                            backToHome()
+                            loggedIn = false
+                        },
                         onOpenAccountSwitcher = { push(WatchRoute.AccountSwitcher) },
                         onBack = pop,
                     )
@@ -198,6 +211,14 @@ private fun WatchApp() {
                             backToHome()
                         },
                         onCancel = pop,
+                    )
+
+
+                        onPicked = { pop() },
+                        onBack = pop,
+                    )
+
+                        onBack = pop,
                     )
 
                     is WatchRoute.FollowingUsers -> FollowingUsersScreen(
