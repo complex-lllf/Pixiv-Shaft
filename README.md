@@ -3,6 +3,7 @@
 
 # Pixiv-Shaft · Wear OS
 <small>ai-work_attention</small>
+\n
 为三星 Galaxy Watch 4–7 深度适配的 [Pixiv-Shaft](https://github.com/CeuiLiSA/Pixiv-Shaft) 客户端 —— 界面**全部**用
 Jetpack Compose for Wear OS（Material 3）重写（基于上游 `classic` 分支 4.9.11）。
 
